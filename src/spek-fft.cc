@@ -1,4 +1,6 @@
 #include <cmath>
+#include <new>
+#include <stdexcept>
 
 #define __STDC_CONSTANT_MACROS
 extern "C" {
@@ -23,8 +25,9 @@ public:
 
 private:
 #ifdef USE_LIBAVUTIL_TX_API
-    struct AVTXContext *cx;
-    av_tx_fn tx_func;
+    struct AVTXContext *cx = nullptr;
+    av_tx_fn tx_func = nullptr;
+    double *buffer = nullptr;
 #else
     struct RDFTContext *cx;
 #endif
@@ -38,10 +41,25 @@ std::unique_ptr<FFTPlan> FFT::create(int nbits)
 FFTPlanImpl::FFTPlanImpl(int nbits) : FFTPlan(nbits)
 {
 #ifdef USE_LIBAVUTIL_TX_API
-    const float scale = 1.f;
-    av_tx_init(&this->cx, &this->tx_func, AV_TX_FLOAT_RDFT, 0, 1 << nbits, &scale, AV_TX_INPLACE);
+    // Keep the existing float sample interface, but perform the transform
+    // in double precision. ARM64 reference tests showed float RDFT roundoff
+    // exceeding the inherited -150 dB sine leakage threshold.
+    const double scale = 1.0;
+    this->buffer = static_cast<double*>(
+        av_malloc_array(static_cast<size_t>(this->get_input_size()) + 2, sizeof(double)));
+    if (!this->buffer) {
+        throw std::bad_alloc();
+    }
+    if (av_tx_init(&this->cx, &this->tx_func, AV_TX_DOUBLE_RDFT, 0,
+                   this->get_input_size(), &scale, AV_TX_INPLACE) < 0) {
+        av_freep(&this->buffer);
+        throw std::runtime_error("Cannot initialise RDFT");
+    }
 #else
     this->cx = av_rdft_init(nbits, DFT_R2C);
+    if (!this->cx) {
+        throw std::runtime_error("Cannot initialise legacy RDFT");
+    }
 #endif
 }
 
@@ -49,6 +67,7 @@ FFTPlanImpl::~FFTPlanImpl()
 {
 #ifdef USE_LIBAVUTIL_TX_API
     av_tx_uninit(&this->cx);
+    av_freep(&this->buffer);
 #else
     av_rdft_end(this->cx);
 #endif
@@ -57,15 +76,29 @@ FFTPlanImpl::~FFTPlanImpl()
 void FFTPlanImpl::execute()
 {
 #ifdef USE_LIBAVUTIL_TX_API
-    float *input = this->get_input();
-    this->tx_func(this->cx, input, input, sizeof(float));
+    const int n = this->get_input_size();
+    for (int i = 0; i < n; ++i) {
+        this->buffer[i] = this->get_input(i);
+    }
+    this->buffer[n] = this->buffer[n + 1] = 0.0;
+    this->tx_func(this->cx, this->buffer, this->buffer, sizeof(double));
+
+    // Modern FFmpeg returns N/2+1 complex values, unlike the legacy
+    // packed RDFT layout. Nyquist is at buffer[N], not buffer[1].
+    // See hannesbraun's original Spek PR #338 for the layout investigation:
+    // https://github.com/alexkay/spek/pull/338
+    for (int i = 0; i <= n / 2; ++i) {
+        const double re = this->buffer[2 * i];
+        const double im = this->buffer[2 * i + 1];
+        this->set_output(i, static_cast<float>(
+            20.0 * std::log10(std::hypot(re, im) / n)));
+    }
 #else
     av_rdft_calc(this->cx, this->get_input());
-#endif
 
     // Calculate magnitudes.
     int n = this->get_input_size();
-    float n2 = n * n;
+    float n2 = static_cast<float>(n) * n;
     this->set_output(0, 10.0f * log10f(this->get_input(0) * this->get_input(0) / n2));
     this->set_output(n / 2, 10.0f * log10f(this->get_input(1) * this->get_input(1) / n2));
     for (int i = 1; i < n / 2; i++) {
@@ -73,4 +106,5 @@ void FFTPlanImpl::execute()
         float im = this->get_input(i * 2 + 1);
         this->set_output(i, 10.0f * log10f((re * re + im * im) / n2));
     }
+#endif
 }

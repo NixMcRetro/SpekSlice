@@ -1,5 +1,5 @@
 #!/bin/bash
-# Development build only: retain upstream branding and DSP for baseline tests.
+# Development build only: retain upstream branding; run baseline regression tests.
 set -euo pipefail
 
 if [ "$(uname -s)" != Darwin ] || [ "$(uname -m)" != arm64 ]; then
@@ -24,14 +24,18 @@ export PKG_CONFIG_PATH="$av/lib/pkgconfig${PKG_CONFIG_PATH:+:$PKG_CONFIG_PATH}"
 export ACLOCAL_PATH="$wx/share/aclocal:$wx/share/wx/$(wx-config --release)/aclocal:$gt/share/gettext/m4:$gt/share/aclocal${ACLOCAL_PATH:+:$ACLOCAL_PATH}"
 export CXX=/usr/bin/clang++
 export CC=/usr/bin/clang
-export MACOSX_DEPLOYMENT_TARGET=12.0
+# Development libraries are supplied by native Homebrew, not a portable SDK.
+export MACOSX_DEPLOYMENT_TARGET="${MACOSX_DEPLOYMENT_TARGET:-$(sw_vers -productVersion | cut -d. -f1).0}"
 
-build="$(mktemp -d "${TMPDIR:-/tmp}/spekslice-baseline.XXXXXX")"
+build_root="${SPEKSLICE_BUILD_ROOT:-${TMPDIR:-/tmp}}"
+mkdir -p "$build_root"
+build="$(mktemp -d "$build_root/spekslice-baseline.XXXXXX")"
 echo "Build directory: $build"
 exec > >(tee "$build/baseline.log") 2>&1
 echo "=== Baseline environment ==="
 git -C "$root" rev-parse HEAD
 sw_vers
+echo "MACOSX_DEPLOYMENT_TARGET=$MACOSX_DEPLOYMENT_TARGET"
 uname -m
 "$CXX" --version
 wx-config --version
@@ -44,7 +48,7 @@ make -j"$(sysctl -n hw.logicalcpu)"
 file src/spek
 lipo -verify_arch arm64 src/spek
 otool -L src/spek
-echo "=== Existing upstream tests ==="
+echo "=== Upstream and added regression tests ==="
 if make check; then
     echo "BASELINE TESTS: PASS"
 else
