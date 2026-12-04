@@ -15,5 +15,11 @@ jobs:
       - uses: actions/checkout@v7
       - name: Install development dependencies
         run: brew install autoconf automake libtool gettext intltool pkgconf ffmpeg wxwidgets
+      - name: Verify intltool Perl dependency
+        run: /usr/bin/perl -MXML::Parser -e 'print "XML::Parser $XML::Parser::VERSION\n"'
       - name: Build and run inherited tests
+        # Homebrew intltool uses macOS Perl, which includes XML::Parser.
+        # Do not let configure select the unrelated Homebrew Perl on PATH.
+        env:
+          INTLTOOL_PERL: /usr/bin/perl
         run: bash dist/osx/baseline.sh
