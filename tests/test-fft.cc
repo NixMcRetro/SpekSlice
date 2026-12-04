@@ -72,8 +72,33 @@ static void test_sine()
     }
 }
 
+// Alternating signs form an exact unit-amplitude Nyquist tone.
+static void test_nyquist()
+{
+    FFT fft;
+    for (int nbits = FFT_BITS_MIN; nbits <= FFT_BITS_MAX; ++nbits) {
+        auto plan = fft.create(nbits);
+        const int n = plan->get_input_size();
+        for (int i = 0; i < n; ++i) {
+            plan->set_input(i, i % 2 ? -1.0f : 1.0f);
+        }
+        plan->execute();
+        test("nyquist amplitude", 0.0f, plan->get_output(n / 2));
+        bool silence = true;
+        for (int i = 0; i < n / 2; ++i) {
+            // A NaN is not silence.
+            if (!(plan->get_output(i) <= -150.0f)) {
+                silence = false;
+                break;
+            }
+        }
+        test("nyquist other bins silent", true, silence);
+    }
+}
+
 void test_fft()
 {
     run("fft const", test_const);
     run("fft sine", test_sine);
+    run("fft nyquist", test_nyquist);
 }

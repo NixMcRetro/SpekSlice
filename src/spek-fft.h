@@ -1,6 +1,7 @@
 #pragma once
 
 #include <memory>
+#include <new>
 #include <vector>
 
 extern "C" {
@@ -27,6 +28,9 @@ public:
         // FFmpeg uses various assembly optimizations which expect
         // input data to be aligned by up to 32 bytes (e.g. AVX)
         this->input = (float*) av_malloc(sizeof(float) * (input_size + 2));
+        if (!this->input) {
+            throw std::bad_alloc();
+        }
     }
 
     virtual ~FFTPlan()

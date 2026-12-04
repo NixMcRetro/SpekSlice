@@ -2,8 +2,6 @@ name: Caching
 run-name: Caching
 on:
   workflow_dispatch:
-  schedule:
-    - cron: "0 6 * * 3,6"
 jobs:
   Windows-MSYS2-MINGW64-Caching:
     name: Windows MSYS2/MINGW64 Caching
