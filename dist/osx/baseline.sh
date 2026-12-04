@@ -46,7 +46,7 @@ cd "$build"
 "$root/autogen.sh" --disable-valgrind --with-wx-config="$wx/bin/wx-config"
 make -j"$(sysctl -n hw.logicalcpu)"
 file src/spek
-lipo -verify_arch arm64 src/spek
+lipo src/spek -verify_arch arm64
 otool -L src/spek
 echo "=== Upstream and added regression tests ==="
 if make check; then
