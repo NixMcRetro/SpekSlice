@@ -1,3 +1,19 @@
+# SpekSlice
+
+**A fresh slice of Spek.**
+
+SpekSlice is an independent, GPLv3-derived continuation of Spek-X, with macOS 27 and Apple Silicon as the primary development targets. Accuracy and stability come first. This project is in establishment; no SpekSlice release or macOS 27 verification is available yet.
+
+- [Project checkpoint](PROJECT.md)
+- [Heritage and provenance](HERITAGE.md)
+- [Credits](CREDITS.md)
+- [Licence](LICENSE) and [inherited notices](LICENCE.md)
+- [Third-party release compliance](THIRD-PARTY-NOTICES.md)
+
+The upstream Spek-X README follows for historical reference. Its binaries and version numbers are upstream, not SpekSlice releases.
+
+---
+
 # Spek-X
 
 [![CI](https://github.com/MikeWang000000/spek-X/actions/workflows/ci.yml/badge.svg?branch=main&event=push)](https://github.com/MikeWang000000/spek-X/actions/workflows/ci.yml)
