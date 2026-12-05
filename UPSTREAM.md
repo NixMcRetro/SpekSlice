@@ -192,23 +192,23 @@ The following related reports are consolidated for planning, not discarded.
 | [S335](https://github.com/alexkay/spek/issues/335) | Issue | Cyborgscode | Build: 0.8.5 is no longer compatible to ffmpeg 7+ devel include layout | Pending assessment | P3 | TBD | Pending review | N/A - report |
 | [S336](https://github.com/alexkay/spek/issues/336) | Issue | Cyborgscode | Readme: RPMFusion has removed package long ago - pls remove obsolete links | Pending assessment | P3 | TBD | Pending review | N/A - report |
 | [S337](https://github.com/alexkay/spek/pull/337) | PR | hannesbraun | Add missing cstdint include | Pending assessment | P3 | TBD | Pending review | PR head `2627007c1b9eebe58431b8c455c2e9f2c1c8cee1`; patch attribution pending |
-| [S338](https://github.com/alexkay/spek/pull/338) | PR | hannesbraun | Fix compatibility with FFmpeg 8 | Adapted; modern RDFT only | Resolved | 2 | PR #2; 504/504; legacy path unvalidated | Pending exact upstream commit |
+| [S338](https://github.com/alexkay/spek/pull/338) | PR | hannesbraun | Fix compatibility with FFmpeg 8 | Adapted; modern RDFT only | Resolved | 2 | PR #2; 504/504; legacy path unvalidated | PR head `df8402575f1550d79c751051e9006fd3b7fa0fe0`; patch attribution pending |
 | [S339](https://github.com/alexkay/spek/issues/339) | Issue | portablevampire | No longer working on Arch | Bug candidate - investigate | P1 | 6-7 / 12 | Pending review | N/A - report |
 | [S340](https://github.com/alexkay/spek/issues/340) | Issue | ThePowerTool | gettext--minor compile issue | Pending assessment | P3 | TBD | Pending review | N/A - report |
 | [S341](https://github.com/alexkay/spek/issues/341) | Issue | ThePowerTool | fatal error: libavutil/mem.h: No such file or directory--minor compile issue | Pending assessment | P3 | TBD | Pending review | N/A - report |
 | [S342](https://github.com/alexkay/spek/issues/342) | Issue | ThePowerTool | CL launch--is spek doing something it shouldn't? (AddIcon()) | Bug candidate - investigate | P1 | 6-7 / 12 | Pending review | N/A - report |
 | [S343](https://github.com/alexkay/spek/issues/343) | Issue | ahankins | Feature Request: Batch Processing for Multiple Audio Files | Batch PNG | P2 | 11 | Pending review | N/A - report |
-| [S344](https://github.com/alexkay/spek/pull/344) | PR | chenshuo | Replace avfft.h with libavutil/tx.h for FFT calculation. | Covered or partial - verify | P3 | TBD | Pending review | Pending exact commit review |
-| [S345](https://github.com/alexkay/spek/pull/345) | PR | jakeobsen | Make macOS build work on Apple Silicon (arm64) Homebrew | Build / packaging / translation review | P2 | 7 | Pending review | Pending exact commit review |
+| [S344](https://github.com/alexkay/spek/pull/344) | PR | chenshuo | Replace avfft.h with libavutil/tx.h for FFT calculation. | Covered or partial - verify | P3 | TBD | Pending review | PR head `56a71e186a34268b1887cb23cb61fb9cd970403b`; patch attribution pending |
+| [S345](https://github.com/alexkay/spek/pull/345) | PR | jakeobsen | Make macOS build work on Apple Silicon (arm64) Homebrew | Build / packaging / translation review | P2 | 7 | Pending review | PR head `b01b52b5eb60a5dffcf01dfbfd60ded5f3ff73ac`; patch attribution pending |
 | [S346](https://github.com/alexkay/spek/pull/346) | PR | headdirt | Fix Blackman-Harris window cosine period | Phase 4 verified | Resolved | 4 | PR #4; 696/696, 31 pre-fix failures | 2066bdc266d2ed05dac863199a1b4cf47fc0d3f2 |
 | [S347](https://github.com/alexkay/spek/issues/347) | Issue | paperskyline | Support Ending for Intel-Based Apps | Covered or partial - verify | P3 | TBD | Pending review | N/A - report |
-| [S348](https://github.com/alexkay/spek/pull/348) | PR | DandelionSprout | Hotfixes for nb.po. | Build / packaging / translation review | P2 | 7 | Pending review | Pending exact commit review |
+| [S348](https://github.com/alexkay/spek/pull/348) | PR | DandelionSprout | Hotfixes for nb.po. | Build / packaging / translation review | P2 | 7 | Pending review | PR head `0aed8ded7ef99d3dd940a1a5bb9569ced18fe60c`; patch attribution pending |
 | [S349](https://github.com/alexkay/spek/issues/349) | Issue | T-o-m-H-u | negative window content padding cuts of diagram | Bug candidate - investigate | P1 | 6-7 / 12 | Pending review | N/A - report |
 | [S350](https://github.com/alexkay/spek/issues/350) | Issue | e-pirate | [FR] Implement dynamic range (DR14) analysis | Dynamic Range | P2 | 8 | Pending review | N/A - report |
 | [S352](https://github.com/alexkay/spek/issues/352) | Issue | jularnaud | Spek 0.8.5 won't compile on ubuntu 26.04 because of missing libavcodec/avfft.h in new version ffmpeg 8 | Covered or partial - verify | P3 | TBD | Pending review | N/A - report |
 | [S353](https://github.com/alexkay/spek/issues/353) | Issue | hardBSDk | Add up-to-date screenshots in README | Pending assessment | P3 | TBD | Pending review | N/A - report |
-| [S354](https://github.com/alexkay/spek/pull/354) | PR | Mr-Bossman | Collection of bug fixes to build successfully on FFmpeg 8 | Build / packaging / translation review | P2 | 7 | Pending review | Pending exact commit review |
-| [S355](https://github.com/alexkay/spek/pull/355) | PR | finvarg | Feature/time axis zoom pr | Zoom and Pan | P2 | 8 | Pending review | Pending exact commit review |
+| [S354](https://github.com/alexkay/spek/pull/354) | PR | Mr-Bossman | Collection of bug fixes to build successfully on FFmpeg 8 | Build / packaging / translation review | P2 | 7 | Pending review | PR head `87756dd30d6cdcf2b2e615c1853d437bf3618dce`; patch attribution pending |
+| [S355](https://github.com/alexkay/spek/pull/355) | PR | finvarg | Feature/time axis zoom pr | Zoom and Pan | P2 | 8 | Pending review | PR head `2d6fc0fe4889ff337b2bbecae5c17b509591de56`; patch attribution pending |
 | [S356](https://github.com/alexkay/spek/issues/356) | Issue | AncientPiano | The spectrum is difficult to read when identifying DSD/DSF formats; it is recommended to scale it down to 60 kHz. | Frequency Range and Log Scale | P2 | 8 | Pending review | N/A - report |
 
 ### withmorten/spek-alternative
@@ -244,8 +244,8 @@ The following related reports are consolidated for planning, not discarded.
 | [X33](https://github.com/MikeWang000000/spek-X/issues/33) | Issue | tkp206093 | Can't remember window position and size | Window Geometry | P2 | 7 | Pending review | N/A - report |
 | [X34](https://github.com/MikeWang000000/spek-X/issues/34) | Issue | arpw3 | Settings of preferences -file? Default palette | Palette and Preferences | P2 | 7-8 | Pending review | N/A - report |
 | [X37](https://github.com/MikeWang000000/spek-X/issues/37) | Issue | Adamillo | [Feature Request] Add support for xHE-AAC | Codec Support | P2 | 6-12 | Pending review | N/A - report |
-| [X38](https://github.com/MikeWang000000/spek-X/pull/38) | PR | sgn | build: Get rid of intltool | Build / packaging / translation review | P2 | 7 | Pending review | Pending exact commit review |
-| [X39](https://github.com/MikeWang000000/spek-X/pull/39) | PR | Carlos-Juann | feat(win): add Explorer right-click menu entry to analyze a file with… | Pending assessment | P3 | TBD | Pending review | Pending exact commit review |
+| [X38](https://github.com/MikeWang000000/spek-X/pull/38) | PR | sgn | build: Get rid of intltool | Build / packaging / translation review | P2 | 7 | Pending review | PR head `551efe487ce1caec84046fa2cec635d3781a1c79`; patch attribution pending |
+| [X39](https://github.com/MikeWang000000/spek-X/pull/39) | PR | Carlos-Juann | feat(win): add Explorer right-click menu entry to analyze a file with… | Pending assessment | P3 | TBD | Pending review | PR head `f4a553549fdfea47471154e1dccff59c21d2f4c7`; patch attribution pending |
 | [X40](https://github.com/MikeWang000000/spek-X/issues/40) | Issue | jota726 | Spek x release | Pending assessment | P3 | TBD | Pending review | N/A - report |
 
 ## Snapshot Triage
