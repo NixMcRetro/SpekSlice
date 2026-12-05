@@ -92,10 +92,10 @@ SpekWindow::SpekWindow(int width, int height, const wxString& path, const wxStri
         SpekAnalysisControl::UpperRange
     };
     const wxString labels[] = {
-        _("Channel... (C / Shift-C)"), _("Stream... (S / Shift-S)"),
-        _("FFT Size... (W / Shift-W)"), _("Window Function... (F / Shift-F)"),
-        _("Palette... (P / Shift-P)"), _("Lower Limit... (L / Shift-L)"),
-        _("Upper Limit... (U / Shift-U)")
+        _("Channel..."), _("Stream..."),
+        _("FFT Size..."), _("Window Function..."),
+        _("Palette..."), _("Lower Limit..."),
+        _("Upper Limit...")
     };
     for (size_t i = 0; i < sizeof(controls) / sizeof(controls[0]); ++i) {
         if (i == 2 || i == 5) menu_analysis->AppendSeparator();
@@ -149,8 +149,8 @@ SpekWindow::SpekWindow(int width, int height, const wxString& path, const wxStri
     };
 #endif
 #ifdef OS_OSX
-    const wxString open_tip = _("Open an audio file to analyse (Command-O)");
-    const wxString save_tip = _("Save the completed spectrogram as a new PNG (Command-S)");
+    const wxString open_tip = _("Open an audio file to analyse") + wxString::FromUTF8(" (⌘O)");
+    const wxString save_tip = _("Save the completed spectrogram as a new PNG") + wxString::FromUTF8(" (⌘S)");
 #else
     const wxString open_tip = _("Open an audio file to analyse (Ctrl-O)");
     const wxString save_tip = _("Save the completed spectrogram as a new PNG (Ctrl-S)");

@@ -147,25 +147,36 @@ static wxString palette_name(int value)
     }
 }
 
+// Cycling shortcuts are hints, not menu accelerators. Registering them as
+// accelerators would open the chooser instead of cycling the spectrogram.
+static wxString cycle_hint(const wxString& key)
+{
+#ifdef OS_OSX
+    return wxString::FromUTF8(" ") + key + " / " + wxString::FromUTF8("⇧") + key;
+#else
+    return "  (" + key + " / Shift-" + key + ")";
+#endif
+}
+
 wxString SpekSpectrogram::analysis_menu_label(SpekAnalysisControl control) const
 {
     switch (control) {
     case SpekAnalysisControl::Channel:
-        return channels > 0 ? wxString::Format(_("Channel %d of %d... (C / Shift-C)"),
-            channel + 1, channels) : _("Channel... (C / Shift-C)");
+        return (channels > 0 ? wxString::Format(_("Channel %d of %d…"),
+            channel + 1, channels) : _("Channel…")) + cycle_hint("C");
     case SpekAnalysisControl::Stream:
-        return streams > 0 ? wxString::Format(_("Stream %d of %d... (S / Shift-S)"),
-            stream + 1, streams) : _("Stream... (S / Shift-S)");
+        return (streams > 0 ? wxString::Format(_("Stream %d of %d…"),
+            stream + 1, streams) : _("Stream…")) + cycle_hint("S");
     case SpekAnalysisControl::FFTSize:
-        return wxString::Format(_("FFT Size: %d samples... (W / Shift-W)"), 1 << fft_bits);
+        return wxString::Format(_("FFT Size: %d samples…"), 1 << fft_bits) + cycle_hint("W");
     case SpekAnalysisControl::Window:
-        return wxString::Format(_("Window Function: %s... (F / Shift-F)"), window_name(window_function));
+        return wxString::Format(_("Window Function: %s…"), window_name(window_function)) + cycle_hint("F");
     case SpekAnalysisControl::Palette:
-        return wxString::Format(_("Palette: %s... (P / Shift-P)"), palette_name(palette));
+        return wxString::Format(_("Palette: %s…"), palette_name(palette)) + cycle_hint("P");
     case SpekAnalysisControl::LowerRange:
-        return wxString::Format(_("Lower Limit: %d dBFS... (L / Shift-L)"), lrange);
+        return wxString::Format(_("Lower Limit: %d dBFS…"), lrange) + cycle_hint("L");
     case SpekAnalysisControl::UpperRange:
-        return wxString::Format(_("Upper Limit: %d dBFS... (U / Shift-U)"), urange);
+        return wxString::Format(_("Upper Limit: %d dBFS…"), urange) + cycle_hint("U");
     }
     return wxEmptyString;
 }
