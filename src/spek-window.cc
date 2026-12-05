@@ -297,6 +297,8 @@ void SpekWindow::on_open(wxCommandEvent&)
 
 void SpekWindow::on_save(wxCommandEvent&)
 {
+    // The current analysis status already explains why saving is unavailable.
+    if (!this->spectrogram->can_save()) return;
     static wxString filters = wxEmptyString;
 
     if (filters.IsEmpty()) {
@@ -308,8 +310,7 @@ void SpekWindow::on_save(wxCommandEvent&)
     for (;;) {
         const wxString suggested = spek_suggest_png_name(this->cur_dir, stem);
         if (suggested.IsEmpty()) {
-            wxMessageBox(_("Cannot suggest an unused PNG filename."),
-                _("Save Spectrogram"), wxOK | wxICON_ERROR, this);
+            this->spectrogram->set_export_status(_("Cannot save PNG: No unused filename available"), true);
             return;
         }
 
@@ -327,8 +328,9 @@ void SpekWindow::on_save(wxCommandEvent&)
             continue;
         }
         if (!this->spectrogram->save(destination)) {
-            wxMessageBox(_("Cannot save spectrogram. Wait for analysis to finish and choose a new .png filename."),
-                _("Save Spectrogram"), wxOK | wxICON_ERROR, this);
+            this->spectrogram->set_export_status(_("Cannot save PNG: Choose a new writable .png filename after analysis completes"), true);
+        } else {
+            this->spectrogram->set_export_status(_("PNG saved successfully"), false);
         }
         return;
     }
@@ -378,7 +380,7 @@ void SpekWindow::on_about(wxCommandEvent&)
     info.SetName("SpekSlice");
     info.SetVersion(PACKAGE_VERSION);
     info.SetCopyright(_("Copyright (c) 2010-2013 Alexander Kojevnikov and contributors"));
-    info.SetDescription(_("A modern acoustic spectrum analyser for Mac. A fresh slice of Spek."));
+    info.SetDescription(_("A modern acoustic spectrum analyser for Mac. A fresh slice of Spek. Based on Spek-X 0.9.4 and the original Spek."));
     info.SetWebSite("https://github.com/NixMcRetro/SpekSlice", _("SpekSlice Website"));
 #ifdef OS_UNIX
     info.SetIcon(wxArtProvider::GetIcon("spek", wxART_OTHER, wxSize(128, 128)));

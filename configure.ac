@@ -1,4 +1,4 @@
-AC_INIT([SpekSlice],[0.9.4])
+AC_INIT([SpekSlice],[0.1.0-alpha])
 AC_CONFIG_SRCDIR([src/spek.cc])
 AC_CONFIG_HEADERS([config.h])
 AM_INIT_AUTOMAKE([1.11.1 foreign no-dist-gzip dist-xz serial-tests])
@@ -85,6 +85,10 @@ AC_DEFINE_UNQUOTED([GETTEXT_PACKAGE], ["$GETTEXT_PACKAGE"], [Gettext Package])
 AC_SUBST(GETTEXT_PACKAGE)
 AM_GNU_GETTEXT_VERSION([0.18.1])
 AM_PO_SUBDIRS
+
+dnl Finder requires a numeric short version; the application keeps the full prerelease.
+SPEKSLICE_BUNDLE_VERSION=${VERSION%%-*}
+AC_SUBST([SPEKSLICE_BUNDLE_VERSION])
 
 AC_CONFIG_FILES([
 	Makefile

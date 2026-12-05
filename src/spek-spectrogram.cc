@@ -95,10 +95,21 @@ void SpekSpectrogram::open(const wxString& path, const wxString& pngpath)
     Refresh();
 }
 
+bool SpekSpectrogram::can_save() const
+{
+    return !resize_pending && !resize_preview.IsOk() && analysis_complete && !analysis_failed;
+}
+
+void SpekSpectrogram::set_export_status(const wxString& message, bool failed)
+{
+    export_status = message;
+    export_failed = failed;
+    Refresh();
+}
+
 bool SpekSpectrogram::save(const wxString& path)
 {
-    if (this->resize_pending || this->resize_preview.IsOk() ||
-        !this->analysis_complete || this->analysis_failed || !spek_new_png_path(path)) {
+    if (!can_save() || !spek_new_png_path(path)) {
         return false;
     }
     wxSize size = GetClientSize();
@@ -111,7 +122,7 @@ bool SpekSpectrogram::save(const wxString& path)
     }
     {
         wxMemoryDC dc(bitmap);
-        render(dc);
+        render(dc, true);
     }
     return spek_write_new_png(path, bitmap.ConvertToImage());
 }
@@ -502,7 +513,7 @@ void SpekSpectrogram::finish_analysis()
     return;
 }
 
-void SpekSpectrogram::render(wxDC& dc)
+void SpekSpectrogram::render(wxDC& dc, bool exporting)
 {
     wxSize size = GetClientSize();
     int w = size.GetWidth();
@@ -537,39 +548,40 @@ void SpekSpectrogram::render(wxDC& dc)
     // Clean the background.
     dc.Clear();
 
-    // Reserve the version's measured width, not the palette margin.
-    // Screen drawing and PNG export share this exact layout.
+    // Two measured, right-aligned brand lines; reserve their maximum width
+    // for both the filename and audio description. Status uses the full row.
     const wxString package_name(PACKAGE_NAME);
+    const wxString version = wxString("v") + wxString(PACKAGE_VERSION);
     dc.SetFont(normal_bold_font);
-    const int package_name_width = dc.GetTextExtent(package_name + " ").GetWidth();
+    const int package_name_width = dc.GetTextExtent(package_name).GetWidth();
     dc.SetFont(small_font);
-    const int version_width = package_name_width + dc.GetTextExtent(PACKAGE_VERSION).GetWidth();
-    const auto header = spek_header_layout(w, LPAD, GAP, version_width);
+    const int version_width = dc.GetTextExtent(version).GetWidth();
+    const auto header = spek_header_layout(w, LPAD, GAP,
+        spek_max(package_name_width, version_width));
     const int title_y = GAP;
-    const int title_height = spek_max(large_height, spek_max(normal_height, small_height));
+    const int title_height = spek_max(large_height, normal_height);
     const int detail_y = title_y + title_height + GAP;
-    const bool has_preview = this->resize_preview.IsOk();
-    const bool resizing = this->resize_pending || has_preview;
-    const int status_y = detail_y + normal_height + GAP;
-    const int warning_y = status_y + (resizing ? normal_height + GAP : 0);
-    const wxString warning = has_preview ? this->resize_preview_warning : this->duration_warning;
-    const bool has_warning = !warning.IsEmpty() && !this->analysis_failed;
-    const int plot_top = spek_max(TPAD, has_warning ? warning_y + normal_height + GAP :
-        warning_y);
+    const int status_y = detail_y + spek_max(normal_height, small_height) + GAP;
+    const int plot_top = spek_max(TPAD, status_y + normal_height + GAP);
     const int plot_width = w - LPAD - RPAD;
     const int plot_height = h - plot_top - BPAD;
+    const bool has_preview = this->resize_preview.IsOk();
+    const bool updating = this->resize_pending || has_preview;
+    const wxString warning = has_preview ? this->resize_preview_warning : this->duration_warning;
 
     auto fit = [&](const wxString& value, int width, SpekTextTrim mode) {
         return spek_fit_text(value, width, mode, [&](const wxString& candidate) {
             return dc.GetTextExtent(candidate).GetWidth();
         });
     };
-    if (header.show_version && title_y + title_height <= h) {
+    if (header.show_version && detail_y + small_height <= h) {
         dc.SetFont(normal_bold_font);
-        dc.DrawText(package_name, header.version_x, title_y + title_height - normal_height);
+        dc.DrawText(package_name, header.right - package_name_width,
+            title_y + title_height - normal_height);
         dc.SetFont(small_font);
-        dc.DrawText(PACKAGE_VERSION, header.version_x + package_name_width,
-            title_y + title_height - small_height);
+        dc.SetTextForeground(wxColour(181, 181, 181));
+        dc.DrawText(version, header.right - version_width, detail_y);
+        dc.SetTextForeground(wxColour(255, 255, 255));
     }
 
     wxString file_name = this->path;
@@ -583,55 +595,47 @@ void SpekSpectrogram::render(wxDC& dc)
     }
     dc.SetFont(normal_font);
     if (detail_y + normal_height <= h) {
-        if (this->analysis_failed) dc.SetTextForeground(wxColour(255, 160, 130));
-        const wxString detail = this->analysis_failed ?
-            wxString::Format(_("Cannot analyse audio: %s"), this->desc) :
+        const wxString detail = this->analysis_failed ? _("Audio information unavailable") :
             (has_preview ? this->preview_description : this->desc);
-        dc.DrawText(fit(detail, header.detail_width, SpekTextTrim::End), LPAD, detail_y);
-        dc.SetTextForeground(wxColour(255, 255, 255));
+        dc.DrawText(fit(detail, header.title_width, SpekTextTrim::End), LPAD, detail_y);
     }
-    if (resizing && status_y + normal_height <= h) {
-        dc.SetTextForeground(wxColour(170, 210, 255));
-        const wxString status = has_preview && this->channel_preview ?
+
+    // Always reserve one status row. Preview identity takes precedence over
+    // a retained warning so that old channel data cannot be mistaken for new.
+    wxString status;
+    wxColour status_colour(255, 210, 120);
+    if (this->analysis_failed) {
+        status = wxString::Format(_("Cannot analyse audio: %s"), this->desc);
+        status_colour = wxColour(255, 121, 121);
+    } else if (this->path.IsEmpty()) {
+        status = _("Open or drop an audio file");
+        status_colour = wxColour(181, 181, 181);
+    } else if (updating) {
+        status = has_preview && this->channel_preview ?
             wxString::Format(_("Showing channel %d - updating channel %d"),
                 this->preview_channel + 1, this->channel + 1) :
             (has_preview ? _("Resize preview - analysis updating") : _("Resizing - analysis will update"));
+        if (!warning.IsEmpty()) status += " | " + warning;
+    } else if (!exporting && this->export_failed) {
+        status = this->export_status;
+        status_colour = wxColour(255, 121, 121);
+        if (!warning.IsEmpty()) status += " | " + warning;
+    } else if (!this->analysis_complete) {
+        status = _("Analysing audio...");
+    } else if (!warning.IsEmpty()) {
+        status = warning;
+    } else {
+        status = !exporting && !this->export_status.IsEmpty() ?
+            this->export_status : _("Analysis complete");
+        status_colour = wxColour(131, 214, 155);
+    }
+    if (status_y + normal_height <= h) {
+        dc.SetTextForeground(status_colour);
         dc.DrawText(fit(status, header.detail_width, SpekTextTrim::End), LPAD, status_y);
         dc.SetTextForeground(wxColour(255, 255, 255));
     }
-    if (has_warning && warning_y + normal_height <= h) {
-        dc.SetTextForeground(wxColour(255, 210, 120));
-        dc.DrawText(fit(warning, header.detail_width, SpekTextTrim::End),
-            LPAD, warning_y);
-        dc.SetTextForeground(wxColour(255, 255, 255));
-    }
 
-    if (plot_width <= 0 || plot_height <= 0) return;
-
-    if (this->analysis_failed) {
-        // Keep the file header and diagnostic visible, without requiring a
-        // click before the next Open or drag-and-drop. No stale plot or scale.
-        const int centre_x = LPAD + plot_width / 2;
-        const int line_gap = GAP;
-        const int block_height = large_height + normal_height * 2 + line_gap * 2;
-        const int first_y = plot_top + spek_max(0, (plot_height - block_height) / 2);
-        auto draw_line = [&](const wxString& value, const wxFont& font,
-                             const wxColour& colour, int y, int height) {
-            if (y + height > plot_top + plot_height) return;
-            dc.SetFont(font);
-            dc.SetTextForeground(colour);
-            const wxString line = fit(value, plot_width, SpekTextTrim::End);
-            dc.DrawText(line, centre_x - dc.GetTextExtent(line).GetWidth() / 2, y);
-        };
-        draw_line(_("Unable to Analyse Audio"), large_font, wxColour(255, 160, 130),
-            first_y, large_height);
-        draw_line(this->desc, normal_font, wxColour(220, 220, 220),
-            first_y + large_height + line_gap, normal_height);
-        draw_line(_("Open or drop another audio file to continue."), normal_font,
-            wxColour(170, 170, 170), first_y + large_height + normal_height + 2 * line_gap,
-            normal_height);
-        return;
-    }
+    if (plot_width <= 0 || plot_height <= 0 || this->analysis_failed) return;
 
     const wxImage& display_image = has_preview ? this->resize_preview : this->image;
     if (display_image.IsOk() && display_image.GetWidth() > 1 && display_image.GetHeight() > 1) {
@@ -745,8 +749,10 @@ void SpekSpectrogram::start(bool retain_resize_preview)
     this->terminal_seen = false;
     this->completion_wait_ticks = 0;
     this->duration_warning.clear();
+    this->export_status.clear();
+    this->export_failed = false;
+    this->analysis_failed = false;
     if (samples > 0) {
-        this->analysis_failed = false;
         try {
             if (!this->image.Create(samples, bits_to_bands(this->fft_bits))) {
                 this->fail_analysis(_("Not enough memory"));
