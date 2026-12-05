@@ -61,6 +61,8 @@ struct spek_pipeline
     std::atomic<bool> quit{false};
     SpekAnalysisResult result;
     std::atomic<bool> result_ready{false};
+    std::atomic<bool> finished{false};
+    std::atomic<bool> callback_failed{false};
     bool finish_partial = false; // Published to worker with termination sentinel.
 };
 
@@ -171,9 +173,14 @@ struct spek_pipeline * spek_pipeline_open(
 
 bool spek_pipeline_result(const struct spek_pipeline *p, SpekAnalysisResult& result)
 {
-    if (!p || !p->result_ready.load()) return false;
+    if (!p || !p->finished.load() || !p->result_ready.load()) return false;
     result = p->result;
     return true;
+}
+
+bool spek_pipeline_finished(const struct spek_pipeline *p)
+{
+    return p && p->finished.load();
 }
 
 AudioError spek_pipeline_error(const struct spek_pipeline *p)
@@ -387,6 +394,9 @@ std::string spek_pipeline_desc(const struct spek_pipeline *pipeline, bool detail
     case AudioError::INVALID_AUDIO_TIMING:
         error = _("Invalid audio timing");
         break;
+    case AudioError::CALLBACK_ERROR:
+        error = _("Cannot deliver analysis results");
+        break;
     case AudioError::OK:
         break;
     }
@@ -430,23 +440,47 @@ int spek_pipeline_sample_rate(const struct spek_pipeline *pipeline)
     return pipeline && pipeline->file ? pipeline->file->get_sample_rate() : 0;
 }
 
+// No callback exception may cross a pthread entry point. A data-delivery
+// failure interrupts decoding but is not a user cancellation: the reader
+// must still join the worker and attempt to report terminal failure.
+static bool deliver(struct spek_pipeline *p, int bands, int sample, float *values) noexcept
+{
+    try {
+        p->cb(bands, sample, values, p->cb_data);
+        return true;
+    } catch (const std::bad_alloc&) {
+        p->error.store(AudioError::OUT_OF_MEMORY);
+    } catch (...) {
+        p->error.store(AudioError::CALLBACK_ERROR);
+    }
+    p->result_ready.store(false);
+    p->callback_failed.store(true);
+    if (sample >= 0) p->file->cancel();
+    return false;
+}
+
 static void * reader_func(void *pp)
 {
     struct spek_pipeline *p = (spek_pipeline*)pp;
+
+    struct Finished {
+        spek_pipeline *pipeline;
+        ~Finished() { pipeline->finished.store(true); }
+    } finished{p};
 
     if (p->quit.load()) return NULL;
     p->has_worker_thread = !pthread_create(&p->worker_thread, NULL, &worker_func, p);
     if (!p->has_worker_thread) {
         p->error = AudioError::PIPELINE_INIT_ERROR;
-        if (!p->quit.load()) p->cb(p->fft->get_output_size(), -1, NULL, p->cb_data);
+        if (!p->quit.load()) deliver(p, p->fft->get_output_size(), -1, nullptr);
         return NULL;
     }
 
     int pos = 0, prev_pos = 0;
     int len = 0;
     int64_t decoded_frames = 0;
-    while (!p->quit.load() && (len = p->file->read()) > 0) {
-        if (p->quit.load()) break;
+    while (!p->quit.load() && !p->callback_failed.load() && (len = p->file->read()) > 0) {
+        if (p->quit.load() || p->callback_failed.load()) break;
         if (decoded_frames > std::numeric_limits<int64_t>::max() - len) {
             p->error = AudioError::INVALID_AUDIO_TIMING;
             break;
@@ -458,7 +492,7 @@ static void * reader_func(void *pp)
             p->error = AudioError::DECODER_READ_ERROR;
             break;
         }
-        while (len-- > 0 && !p->quit.load()) {
+        while (len-- > 0 && !p->quit.load() && !p->callback_failed.load()) {
             p->input[pos] = *buffer++;
             pos = (pos + 1) % p->input_size;
 
@@ -467,11 +501,11 @@ static void * reader_func(void *pp)
                 reader_sync(p, prev_pos = pos);
             }
         }
-        if (p->quit.load()) break;
+        if (p->quit.load() || p->callback_failed.load()) break;
         assert(len == -1);
     }
 
-    if (!p->quit.load() && pos != prev_pos) {
+    if (!p->quit.load() && !p->callback_failed.load() && pos != prev_pos) {
         // Process the remaining data.
         reader_sync(p, pos);
     }
@@ -492,7 +526,7 @@ static void * reader_func(void *pp)
 
     // Only an uncancelled analysis produces a completion event.
     // A callback already in flight may finish before close joins this thread.
-    if (!p->quit.load()) p->cb(p->fft->get_output_size(), -1, NULL, p->cb_data);
+    if (!p->quit.load()) deliver(p, p->fft->get_output_size(), -1, nullptr);
     return NULL;
 }
 
@@ -562,7 +596,8 @@ static void * worker_func(void *pp)
             p->output[i] /= num_fft;
         }
         if (p->quit.load()) return;
-        p->cb(bands, sample++, p->output, p->cb_data);
+        if (!deliver(p, bands, sample, p->output)) return;
+        ++sample;
         memset(p->output, 0, sizeof(float) * bands);
         frames = 0;
         num_fft = 0;
@@ -583,7 +618,7 @@ static void * worker_func(void *pp)
         pthread_mutex_unlock(&p->worker_mutex);
 
         if (tail == -1) {
-            if (p->finish_partial && !p->quit.load() && frames > 0 && sample < p->samples) {
+            if (p->finish_partial && !p->quit.load() && !p->callback_failed.load() && frames > 0 && sample < p->samples) {
                 emit();
             }
             p->result.completed_columns = sample;
@@ -593,7 +628,7 @@ static void * worker_func(void *pp)
         // Never rewind head or the interval counters at batch boundaries.
         // The reader publishes an exclusive tail, so consume the last
         // available frame too. Keep the shutdown handshake on cancellation.
-        while (!p->quit.load() && sample < p->samples) {
+        while (!p->quit.load() && !p->callback_failed.load() && sample < p->samples) {
             if (interval == 0) {
                 emit();
                 continue;

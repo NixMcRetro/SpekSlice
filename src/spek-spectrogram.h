@@ -4,6 +4,7 @@
 #include <cstdint>
 
 #include <wx/wx.h>
+#include <wx/timer.h>
 
 #include "spek-palette.h"
 #include "spek-pipeline.h"
@@ -26,6 +27,8 @@ private:
     void on_paint(wxPaintEvent& evt);
     void on_size(wxSizeEvent& evt);
     void on_have_sample(wxEvent& evt);
+    void on_completion_timer(wxTimerEvent& evt);
+    void finish_analysis();
     void render(wxDC& dc);
 
     static void pipeline_cb(int bands, int sample, float *values, void *cb_data);
@@ -52,6 +55,10 @@ private:
     std::unique_ptr<Audio> audio;
     std::unique_ptr<FFT> fft;
     spek_pipeline *pipeline;
+    wxTimer completion_timer;
+    int received_columns = 0;
+    bool terminal_seen = false;
+    int completion_wait_ticks = 0;
     uint64_t generation = 0;
     struct CallbackContext {
         SpekSpectrogram *owner;
