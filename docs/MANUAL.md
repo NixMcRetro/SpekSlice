@@ -40,6 +40,8 @@ SpekSlice generates a spectrogram for the input audio file.
 
 ### Notes
 
+Open **Help > Keyboard Shortcuts…** for a local reference to the analysis cycling keys and common file shortcuts. No internet connection is needed for this reference.
+
 On macOS, shortcut hints use the native modifier symbols: ⌘ (Command), ⇧ (Shift), ⌃ (Control), and ⌥ (Option). Use ⌘ instead of Ctrl for the menu shortcuts below.
 
 ### Menu
