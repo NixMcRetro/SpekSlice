@@ -14,4 +14,6 @@ There is no public SpekSlice binary release yet. The changes below are developme
 - 📐 **Window Accuracy:** Corrected the Blackman-Harris harmonic period. Added independent coefficient, symmetry, and endpoint checks for all three window functions; 696 assertions passed ([PR #4](https://github.com/NixMcRetro/SpekSlice/pull/4)).
 - 🔬 **FFT Reference Audit:** Added independent DFT comparisons, Parseval energy checks, and repeated-transform tests; 879 assertions passed without changing the production FFT engine ([PR #5](https://github.com/NixMcRetro/SpekSlice/pull/5)).
 
+- 🎚️ **Planar Channel Safety:** Fixed a crash when selecting the ninth or later planar audio channel; all ten channels in a synthetic lossless PCM fixture passed, with 940 assertions in total ([PR #8](https://github.com/NixMcRetro/SpekSlice/pull/8)).
+
 See [HERITAGE.md](HERITAGE.md) for upstream commit attribution, and [PROJECT.md](PROJECT.md) for outstanding work.
