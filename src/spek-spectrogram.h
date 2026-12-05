@@ -9,6 +9,7 @@
 #include "spek-palette.h"
 #include "spek-pipeline.h"
 
+struct SpekPngReplacement;
 class Audio;
 class FFT;
 class SpekHaveSampleEvent;
@@ -24,7 +25,8 @@ public:
     SpekSpectrogram(wxFrame *parent);
     ~SpekSpectrogram();
     void open(const wxString& path, const wxString& pngpath);
-    bool save(const wxString& path);
+    bool save(const wxString& path, const SpekPngReplacement* replacement = nullptr,
+        wxString* recovery = nullptr);
     bool can_save() const;
     void set_export_status(const wxString& message, bool failed);
     wxString analysis_menu_label(SpekAnalysisControl control) const;

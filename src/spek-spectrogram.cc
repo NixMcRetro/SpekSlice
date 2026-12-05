@@ -107,9 +107,10 @@ void SpekSpectrogram::set_export_status(const wxString& message, bool failed)
     Refresh();
 }
 
-bool SpekSpectrogram::save(const wxString& path)
+bool SpekSpectrogram::save(const wxString& path, const SpekPngReplacement* replacement,
+    wxString* recovery)
 {
-    if (!can_save() || !spek_new_png_path(path)) {
+    if (!can_save() || (!replacement && !spek_new_png_path(path))) {
         return false;
     }
     wxSize size = GetClientSize();
@@ -124,7 +125,10 @@ bool SpekSpectrogram::save(const wxString& path)
         wxMemoryDC dc(bitmap);
         render(dc, true);
     }
-    return spek_write_new_png(path, bitmap.ConvertToImage());
+    if (replacement && recovery) {
+        return spek_replace_png(path, bitmap.ConvertToImage(), this->path, *replacement, *recovery);
+    }
+    return !replacement && spek_write_new_png(path, bitmap.ConvertToImage());
 }
 
 static wxString window_name(int value)

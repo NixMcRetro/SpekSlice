@@ -366,32 +366,51 @@ void SpekWindow::on_save(wxCommandEvent&)
             requested = dlg.GetPath();
         }
 
-        // A native Replace confirmation is not consent to use another name.
-        // Ask explicitly before saving to a different destination.
-        const wxString destination = spek_unused_png_path(requested);
-        if (destination.IsEmpty()) {
-            this->spectrogram->set_export_status(_("Cannot save PNG: No unused .png filename available"), true);
-            return;
-        }
-        if (destination != requested) {
-            wxMessageDialog confirm(this,
-                wxString::Format(_("The requested filename already exists:\n%s\n\nExisting files are never replaced. Save a separate copy as:\n%s"),
+        // A native Replace confirmation is not sufficient authorisation.
+        // Only a verified, single-link PNG other than the source is eligible.
+        wxString destination = requested;
+        SpekPngReplacement replacement;
+        bool replace = false;
+        if (!spek_new_png_path(requested)) {
+            const wxString alternative = spek_unused_png_path(requested);
+            if (alternative.IsEmpty()) {
+                this->spectrogram->set_export_status(_("Cannot save PNG: No unused .png filename available"), true);
+                return;
+            }
+            replacement = spek_review_png(requested, this->path);
+            const wxString message = replacement.ready ?
+                wxString::Format(_("A PNG named %s already exists.\n\nReplace it, or keep both by saving as:\n%s"),
                     wxFileName(requested).GetFullName().c_str(),
-                    wxFileName(destination).GetFullName().c_str()),
-                _("Save Spectrogram"), wxYES_NO | wxCANCEL | wxNO_DEFAULT | wxICON_INFORMATION);
-            confirm.SetYesNoCancelLabels(_("Save Copy"), _("Choose Another"), _("Cancel"));
+                    wxFileName(alternative).GetFullName().c_str()) :
+                wxString::Format(_("The requested file cannot safely be replaced:\n%s\n\nSave a separate copy as:\n%s"),
+                    wxFileName(requested).GetFullName().c_str(),
+                    wxFileName(alternative).GetFullName().c_str());
+            wxMessageDialog confirm(this, message, _("Save Spectrogram"),
+                wxYES_NO | wxCANCEL | wxNO_DEFAULT | wxICON_INFORMATION);
+            if (replacement.ready) {
+                confirm.SetYesNoCancelLabels(_("Replace"), _("Keep Both"), _("Cancel"));
+            } else {
+                confirm.SetYesNoCancelLabels(_("Keep Both"), _("Choose Another"), _("Cancel"));
+            }
             const int answer = confirm.ShowModal();
-            if (answer == wxID_NO) {
-                suggested = wxFileName(destination).GetFullName();
+            if (!replacement.ready && answer == wxID_NO) {
+                suggested = wxFileName(alternative).GetFullName();
                 continue;
             }
-            if (answer != wxID_YES) return;
+            if (answer != wxID_YES && answer != wxID_NO) return;
+            replace = replacement.ready && answer == wxID_YES;
+            if (!replace) destination = alternative;
         }
 
-        // Exclusive creation remains mandatory: a race or failed write is an
-        // error, not permission to overwrite or blindly retry a partial write.
-        if (!this->spectrogram->save(destination)) {
-            this->spectrogram->set_export_status(_("Cannot save PNG: Choose a new writable .png filename after analysis completes"), true);
+        wxString recovery;
+        if (!this->spectrogram->save(destination, replace ? &replacement : nullptr, &recovery)) {
+            if (!recovery.IsEmpty()) {
+                wxMessageBox(wxString::Format(_("Replacement needs review. The displaced file was preserved at:\n%s"),
+                    recovery.c_str()), _("Save Spectrogram"), wxOK | wxICON_WARNING, this);
+                this->spectrogram->set_export_status(_("PNG replacement needs review"), true);
+            } else {
+                this->spectrogram->set_export_status(_("Cannot save PNG: Destination changed or is not writable; choose a new filename"), true);
+            }
         } else {
             this->spectrogram->set_export_status(
                 wxString::Format(_("PNG saved: %s"), wxFileName(destination).GetFullName().c_str()), false);
