@@ -18,6 +18,7 @@ libspek_a_SOURCES = \
 	spek-utils.cc \
 	spek-utils.h \
 	spek-text-layout.h \
+	spek-ruler-layout.h \
 	spek-window-function.h
 
 libspek_a_CPPFLAGS = \

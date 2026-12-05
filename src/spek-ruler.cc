@@ -1,6 +1,7 @@
 #include <cmath>
 
 #include "spek-ruler.h"
+#include "spek-ruler-layout.h"
 
 SpekRuler::SpekRuler(
     int x, int y, Position pos, wxString sample_label,
@@ -13,32 +14,32 @@ SpekRuler::SpekRuler(
 {
 }
 
+std::vector<int> SpekRuler::ticks(wxDC& dc) const
+{
+    const wxSize size = dc.GetTextExtent(sample_label);
+    const int len = pos == TOP || pos == BOTTOM ? size.GetWidth() : size.GetHeight();
+    return spek_ruler_ticks(factors, min_units, max_units, spacing, scale, len);
+}
+
+double SpekRuler::tick_offset(int tick) const
+{
+    return spek_ruler_offset(tick, min_units, max_units,
+        pos == LEFT || pos == RIGHT, scale, offset);
+}
+
 void SpekRuler::draw(wxDC& dc)
 {
-    // Mesure the sample label.
-    wxSize size = dc.GetTextExtent(sample_label);
-    int len = this->pos == TOP || this->pos == BOTTOM ? size.GetWidth() : size.GetHeight();
+    for (const int tick : ticks(dc)) draw_tick(dc, tick);
+}
 
-    // Select the factor to use, we want some space between the labels.
-    int factor = 0;
-    for (int i = 0; factors[i]; ++i) {
-        if (fabs(this->scale * factors[i]) >= this->spacing * len) {
-            factor = factors[i];
-            break;
-        }
-    }
-
-    // Draw the ticks.
-    this->draw_tick(dc, min_units);
-    this->draw_tick(dc, max_units);
-
-    if (factor > 0) {
-        for (int tick = min_units + factor; tick < max_units; tick += factor) {
-            if (fabs(this->scale * (max_units - tick)) < len * 1.2) {
-                break;
-            }
-            this->draw_tick(dc, tick);
-        }
+void SpekRuler::blend_frequency_grid(wxDC& dc, wxImage& image) const
+{
+    if (pos != LEFT || !image.IsOk()) return;
+    for (const int tick : ticks(dc)) {
+        if (tick == min_units || tick == max_units) continue;
+        // Same integer conversion as DrawLine in draw_tick().
+        const int row = static_cast<int>(y + tick_offset(tick)) - y;
+        spek_blend_frequency_row(image.GetData(), image.GetWidth(), image.GetHeight(), row);
     }
 }
 
@@ -48,9 +49,7 @@ void SpekRuler::draw_tick(wxDC& dc, int tick)
     double TICK_LEN = 4;
 
     wxString label = this->formatter(tick);
-    int value = this->pos == TOP || this->pos == BOTTOM ?
-        tick : this->max_units + this->min_units - tick;
-    double p = this->offset + this->scale * (value - min_units);
+    double p = tick_offset(tick);
     wxSize size = dc.GetTextExtent(label);
     int w = size.GetWidth();
     int h = size.GetHeight();

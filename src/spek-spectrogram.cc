@@ -95,6 +95,13 @@ void SpekSpectrogram::open(const wxString& path, const wxString& pngpath)
     Refresh();
 }
 
+void SpekSpectrogram::set_frequency_gridlines(bool enabled)
+{
+    if (frequency_gridlines == enabled) return;
+    frequency_gridlines = enabled;
+    Refresh();
+}
+
 bool SpekSpectrogram::can_save() const
 {
     return !resize_pending && !resize_preview.IsOk() && analysis_complete && !analysis_failed;
@@ -654,12 +661,21 @@ void SpekSpectrogram::render(wxDC& dc, bool exporting)
 
     const wxImage& display_image = has_preview ? this->resize_preview : this->image;
     if (display_image.IsOk() && display_image.GetWidth() > 1 && display_image.GetHeight() > 1) {
-        // The warning gets its own line above the plot, never over the data.
-        wxBitmap bmp(display_image.Scale(plot_width, plot_height));
-        dc.DrawBitmap(bmp, LPAD, plot_top);
-
-        // Prepare to draw the rulers.
+        // The grid is a presentation overlay on a temporary scaled image.
+        // Both on-screen painting and PNG rendering use this same path.
         dc.SetFont(small_font);
+        const int freq = this->sample_rate > 1 ? this->sample_rate / 2 : 1;
+        int freq_factors[] = {1000, 2000, 5000, 10000, 20000, 0};
+        SpekRuler freq_ruler(
+            LPAD, plot_top, SpekRuler::LEFT,
+            // TRANSLATORS: keep "00" unchanged, it's used to calc the text width
+            _("00 kHz"), freq_factors, 0, freq, 3.0,
+            plot_height / static_cast<double>(freq), 0.0, freq_formatter);
+        wxImage scaled = display_image.Scale(plot_width, plot_height);
+        if (frequency_gridlines && this->sample_rate > 1)
+            freq_ruler.blend_frequency_grid(dc, scaled);
+        wxBitmap bmp(scaled);
+        dc.DrawBitmap(bmp, LPAD, plot_top);
 
         if (this->duration) {
             // Time ruler.
@@ -681,26 +697,7 @@ void SpekSpectrogram::render(wxDC& dc, bool exporting)
             time_ruler.draw(dc);
         }
 
-        if (this->sample_rate > 1) {
-            // Frequency ruler.
-            int freq = this->sample_rate / 2;
-            int freq_factors[] = {1000, 2000, 5000, 10000, 20000, 0};
-            SpekRuler freq_ruler(
-                LPAD,
-                plot_top,
-                SpekRuler::LEFT,
-                // TRANSLATORS: keep "00" unchanged, it's used to calc the text width
-                _("00 kHz"),
-                freq_factors,
-                0,
-                freq,
-                3.0,
-                (plot_height) / (double)freq,
-                0.0,
-                freq_formatter
-                );
-            freq_ruler.draw(dc);
-        }
+        if (this->sample_rate > 1) freq_ruler.draw(dc);
     }
 
     // Border around the spectrogram.

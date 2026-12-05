@@ -2,6 +2,8 @@
 
 #include <wx/dc.h>
 #include <wx/string.h>
+#include <wx/image.h>
+#include <vector>
 
 class SpekRuler
 {
@@ -23,6 +25,11 @@ public:
     );
 
     void draw(wxDC& dc);
+    void blend_frequency_grid(wxDC& dc, wxImage& image) const;
+
+private:
+    std::vector<int> ticks(wxDC& dc) const;
+    double tick_offset(int tick) const;
 
 protected:
     void draw_tick(wxDC& dc, int tick);

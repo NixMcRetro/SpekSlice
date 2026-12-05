@@ -54,7 +54,7 @@ private:
     SpekWindow *window;
 };
 
-SpekWindow::SpekWindow(int width, int height, const wxString& path, const wxString& pngpath) :
+SpekWindow::SpekWindow(int width, int height, const wxString& path, const wxString& pngpath, bool gridlines) :
     wxFrame(NULL, -1, wxEmptyString, wxDefaultPosition, wxSize(width, height)),
     spectrogram(nullptr), path(path), pngpath(pngpath)
 {
@@ -81,6 +81,20 @@ SpekWindow::SpekWindow(int width, int height, const wxString& path, const wxStri
     menu_edit_prefs->SetItemLabel(menu_edit_prefs->GetItemLabelText() + "\tCtrl-E");
     menu_edit->Append(menu_edit_prefs);
     menu->Append(menu_edit, _("&Edit"));
+
+    wxMenu *menu_view = new wxMenu();
+    const int grid_id = menu_view->AppendCheckItem(wxID_ANY, _("Frequency Gridlines"))->GetId();
+    Bind(wxEVT_MENU, [this](wxCommandEvent& event) {
+        if (!spectrogram || !this->pngpath.IsEmpty()) return;
+        spectrogram->set_frequency_gridlines(event.IsChecked());
+        SpekPreferences::get().set_frequency_gridlines(event.IsChecked());
+        spectrogram->SetFocus();
+    }, grid_id);
+    Bind(wxEVT_UPDATE_UI, [this](wxUpdateUIEvent& event) {
+        event.Enable(spectrogram && this->pngpath.IsEmpty());
+        event.Check(spectrogram && spectrogram->get_frequency_gridlines());
+    }, grid_id);
+    menu->Append(menu_view, _("&View"));
 
     // Plain-letter shortcuts cycle values in the spectrogram; menu items
     // offer a direct selection instead of taking those keys as accelerators.
@@ -211,6 +225,7 @@ SpekWindow::SpekWindow(int width, int height, const wxString& path, const wxStri
     sizer->Add(info_bar, 0, wxEXPAND);
 
     this->spectrogram = new SpekSpectrogram(this);
+    this->spectrogram->set_frequency_gridlines(gridlines);
     sizer->Add(this->spectrogram, 1, wxEXPAND);
 
     this->cur_dir = wxGetHomeDir();

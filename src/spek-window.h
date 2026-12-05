@@ -7,7 +7,7 @@ class SpekSpectrogram;
 class SpekWindow : public wxFrame
 {
 public:
-    SpekWindow(int width, int height, const wxString& path, const wxString& pngpath);
+    SpekWindow(int width, int height, const wxString& path, const wxString& pngpath, bool gridlines);
     void open(const wxString& path);
 
 private:

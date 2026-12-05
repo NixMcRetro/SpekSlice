@@ -9,6 +9,7 @@ import subprocess
 import sys
 import tempfile
 import wave
+import zlib
 
 
 def tone(path, frequency):
@@ -50,9 +51,9 @@ def main():
         symbolic.symlink_to(source)
         dangling.symlink_to(root / "absent")
 
-        def run(destination, success, diagnostic=None, input_file=source):
+        def run(destination, success, diagnostic=None, input_file=source, options=()):
             completed = subprocess.run(
-                [str(executable), str(input_file), str(destination), "640", "480"],
+                [str(executable), *options, str(input_file), str(destination), "640", "480"],
                 cwd=root, env=env, capture_output=True, timeout=40)
             output = (completed.stdout + completed.stderr).decode("utf-8", "replace")
             if success:
@@ -141,6 +142,35 @@ def main():
         recovery = root / "recovery.png"
         run(recovery, True, input_file=source)
         check(recovery.read_bytes().startswith(b"\x89PNG\r\n\x1a\n"), "valid CLI export after failed inputs")
+        # Isolated preferences: CLI defaults must ignore the saved GUI setting.
+        def pixels(path):
+            data = path.read_bytes()
+            offset, chunks = 8, []
+            while offset < len(data):
+                length = struct.unpack_from(">I", data, offset)[0]
+                if data[offset + 4:offset + 8] == b"IDAT":
+                    chunks.append(data[offset + 8:offset + 8 + length])
+                offset += length + 12
+            return data[16:29], zlib.decompress(b"".join(chunks))
+        prefs = root / "config" / "spek" / "preferences"
+        prefs.parent.mkdir(parents=True, exist_ok=True)
+        prefs.write_text("[view]\nfrequency_gridlines=1\n")
+        plain_on = root / "plain-pref-on.png"
+        grid_on = root / "grid-pref-on.png"
+        run(plain_on, True)
+        run(grid_on, True, options=("--gridlines",))
+        prefs.write_text("[view]\nfrequency_gridlines=0\n")
+        plain_off = root / "plain-pref-off.png"
+        grid_off = root / "grid-pref-off.png"
+        run(plain_off, True)
+        run(grid_off, True, options=("--gridlines",))
+        check(pixels(plain_on) == pixels(plain_off), "CLI plain output ignores GUI preference")
+        check(pixels(grid_on) == pixels(grid_off), "CLI grid option ignores GUI preference")
+        check(pixels(grid_on)[0] == pixels(plain_on)[0], "grid does not change image geometry")
+        check(pixels(grid_on)[1] != pixels(plain_on)[1], "grid option changes rendered PNG pixels")
+        run(grid_on, False, "PNG output must be a new .png file", options=("--gridlines",))
+        check(pixels(grid_on) == pixels(grid_off), "grid export collision preserves image")
+        print("APPLICATION FREQUENCY GRIDLINES: PASS", flush=True)
         print("APPLICATION PATH REGRESSIONS: PASS", flush=True)
     print("APPLICATION EXPORT SAFETY: PASS", flush=True)
 
