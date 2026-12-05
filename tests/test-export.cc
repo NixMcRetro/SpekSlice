@@ -3,7 +3,7 @@
 #include "spek-export.h"
 #include "test.h"
 
-#ifdef OS_UNIX
+#if defined(OS_UNIX) || defined(OS_OSX)
 #include <unistd.h>
 #endif
 
@@ -57,7 +57,7 @@ static void check_export()
         test("existing PNG rejected", false, spek_write_new_png(fresh, image));
         test("existing PNG unchanged", png, read_bytes(fresh));
         test("missing output parent rejected", false, spek_write_new_png(root + "missing/new.png", image));
-#ifdef OS_UNIX
+#if defined(OS_UNIX) || defined(OS_OSX)
         const wxString hard = root + "hard.png", sym = root + "sym.png", dangling = root + "dangling.png";
         test("hard link created", 0, link(audio.fn_str(), hard.fn_str()));
         test("symbolic link created", 0, symlink(audio.fn_str(), sym.fn_str()));
