@@ -40,7 +40,7 @@ SpekSlice generates a spectrogram for the input audio file.
 
 ### Notes
 
-On macOS use the Command key instead of Ctrl.
+On macOS, shortcut hints use the native modifier symbols: ⌘ (Command), ⇧ (Shift), ⌃ (Control), and ⌥ (Option). Use ⌘ instead of Ctrl for the menu shortcuts below.
 
 ### Menu
 
@@ -61,7 +61,7 @@ On macOS use the Command key instead of Ctrl.
 
 ### Analysis Menu
 
-The Analysis menu displays the current channel, stream, FFT size, window function, colour palette, and dBFS display limits alongside their cycling shortcuts. Select an item to choose a specific value directly. Channel and stream choices are available when there is more than one; changing streams starts at channel 1. The shortcuts below work with the spectrogram focused, without Command or Ctrl.
+The Analysis menu displays the current channel, stream, FFT size, window function, colour palette, and dBFS display limits alongside their cycling shortcuts. Select an item to choose a specific value directly. Channel and stream choices are available when there is more than one; changing streams starts at channel 1. The shortcuts below work with the spectrogram focused, without Command or Ctrl. On macOS, a hint such as `C / ⇧C` means press C to cycle forwards or Shift-C to cycle backwards; selecting the menu item still opens the direct chooser.
 
 FFT means Fast Fourier Transform. It separates a short window of audio into frequencies. A smaller FFT window improves time resolution, while a larger window separates nearby frequencies more finely. The default is 2,048 samples; the choice dialog shows the nominal frequency-bin spacing for the current sample rate. Window functions affect spectral leakage and frequency resolution; Hann is the default. Changing any setting reanalyses the file without modifying it.
 
