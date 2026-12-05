@@ -38,6 +38,18 @@ static void check_export()
         wxImage::AddHandler(new wxPNGHandler);
         wxImage image(2, 2);
         image.SetRGB(wxRect(0, 0, 2, 2), 20, 40, 60);
+        test("WAV suggestion stem", std::string("track-wav"),
+            spek_png_stem("track.wav", "Untitled").ToStdString());
+        test("multiple dots preserved", std::string("track.mix-flac"),
+            spek_png_stem("track.mix.flac", "Untitled").ToStdString());
+        test("extensionless source", std::string("track"),
+            spek_png_stem("track", "Untitled").ToStdString());
+        test("empty source fallback", std::string("Untitled"),
+            spek_png_stem(wxEmptyString, "Untitled").ToStdString());
+        test("first unused suggestion", std::string("other-2.png"),
+            spek_suggest_png_name(temp, "other").ToStdString());
+        test("non-conflicting suggestion", std::string("source-wav.png"),
+            spek_suggest_png_name(temp, "source-wav").ToStdString());
         test("preflight rejects existing destination", false, spek_new_png_path(other));
         test("preflight rejects audio suffix", false, spek_new_png_path(root + "new.wav"));
         test("preflight accepts new PNG", true, spek_new_png_path(fresh));
