@@ -48,6 +48,9 @@ make -j"$(sysctl -n hw.logicalcpu)"
 file src/spek
 lipo src/spek -verify_arch arm64
 otool -L src/spek
+echo "=== Synthetic codec and metadata fixtures ==="
+export SPEKSLICE_CODEC_FIXTURES="$build/codec-fixtures"
+python3 "$root/tests/samples/generate-codec-fixtures.py" "$SPEKSLICE_CODEC_FIXTURES"
 echo "=== Upstream and added regression tests ==="
 if make check; then
     echo "BASELINE TESTS: PASS"

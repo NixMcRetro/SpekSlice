@@ -1,4 +1,7 @@
 #include <map>
+#include <algorithm>
+#include <cstdlib>
+#include <fstream>
 #include <initializer_list>
 #include <utility>
 #include <vector>
@@ -490,8 +493,92 @@ static void test_decoder_cancellation()
     test("new decoder not cancelled", true, fresh->read() > 0);
 }
 
+
+static void test_codec_regression_fixtures()
+{
+    const char *directory = std::getenv("SPEKSLICE_CODEC_FIXTURES");
+    if (!directory || !*directory) {
+        std::cerr << "Codec fixtures not requested (use macOS baseline script)." << std::endl;
+        return;
+    }
+    struct Case {
+        const char *name;
+        const char *reference;
+        int bits;
+        bool duration_exact;
+    };
+    const Case cases[] = {
+        {"pcm16.wav", "pcm16", 16, true},
+        {"tagged.wav", "pcm16", 16, true},
+        {"plain.aiff", "pcm16", 16, true},
+        {"tagged.aiff", "pcm16", 16, true},
+        {"plain.flac", "pcm16", 16, true},
+        {"cover.flac", "pcm16", 16, true},
+        {"pcm32.wav", "pcm32", 32, true},
+        {"pcm32.flac", "pcm32", 32, true},
+        {"priming.opus", "opus", 0, false},
+    };
+    const std::string root = std::string(directory) + "/";
+    constexpr int frames = 4800;
+    Audio audio;
+    for (const auto& item : cases) {
+        for (int channel = 0; channel < 2; ++channel) {
+            run(std::string("codec regression: ") + item.name + " channel " +
+                std::to_string(channel + 1), [&] () {
+                std::ifstream reference(root + item.reference + "-" +
+                    std::to_string(channel) + ".f32", std::ios::binary);
+                std::vector<float> expected(frames);
+                reference.read(reinterpret_cast<char*>(expected.data()),
+                    static_cast<std::streamsize>(expected.size() * sizeof(float)));
+                const bool reference_ok = reference.gcount() ==
+                    static_cast<std::streamsize>(expected.size() * sizeof(float)) &&
+                    reference.peek() == std::char_traits<char>::eof();
+                test("reference length", true, reference_ok);
+                if (!reference_ok) return;
+                auto file = audio.open(root + item.name, 0);
+                test("codec open", AudioError::OK, file->get_error());
+                if (!!file->get_error()) return;
+                test("audio stream count", 1, file->get_streams());
+                test("sample rate", 48000, file->get_sample_rate());
+                test("channels", 2, file->get_channels());
+                if (item.bits) test("bit depth", item.bits, file->get_bits_per_sample());
+                if (item.duration_exact) test("duration", 0.1, file->get_duration());
+                file->start(channel, 37);
+                test("decoder start", AudioError::OK, file->get_error());
+                if (!!file->get_error()) return;
+                int total = 0, len;
+                double max_error = 0.0;
+                bool finite = true;
+                while ((len = file->read()) > 0) {
+                    if (len > frames - total) {
+                        total += len;
+                        break;
+                    }
+                    for (int i = 0; i < len; ++i) {
+                        const double actual = file->get_buffer()[i];
+                        finite = finite && std::isfinite(actual);
+                        max_error = std::max(max_error,
+                            std::abs(actual - expected[total + i]));
+                    }
+                    total += len;
+                }
+                test("decoded sample count", frames, total);
+                test("clean EOF", 0, len);
+                test("finite samples", true, finite);
+                // Compare every sample, including the first and last. The
+                // lossy reference is decoded, not the original PCM waveform.
+                const double tolerance = item.bits == 32 ? 1e-7 : 1e-5;
+                if (max_error > tolerance) std::cerr << "max sample error: " << max_error << std::endl;
+                test("decoded samples match reference", true,
+                    total == frames && finite && max_error <= tolerance);
+            });
+        }
+    }
+}
+
 void test_audio()
 {
+    test_codec_regression_fixtures();
     run("decoder cancellation request", test_decoder_cancellation);
     run("audio timing arithmetic", test_audio_timing);
 #if LIBAVFORMAT_VERSION_MAJOR >= 62
