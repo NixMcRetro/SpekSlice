@@ -16,4 +16,6 @@ There is no public SpekSlice binary release yet. The changes below are developme
 
 - 🎚️ **Planar Channel Safety:** Fixed a crash when selecting the ninth or later planar audio channel; all ten channels in a synthetic lossless PCM fixture passed, with 940 assertions in total ([PR #8](https://github.com/NixMcRetro/SpekSlice/pull/8)).
 
+- 🛠️ **Decoder Initialisation:** Reject invalid channels and analysis sizes, and preserve failed-open errors. All 967 assertions passed ([PR #9](https://github.com/NixMcRetro/SpekSlice/pull/9)).
+
 See [HERITAGE.md](HERITAGE.md) for upstream commit attribution, and [PROJECT.md](PROJECT.md) for outstanding work.

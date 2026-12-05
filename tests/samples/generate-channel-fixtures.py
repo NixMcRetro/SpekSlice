@@ -48,3 +48,13 @@ with tempfile.TemporaryDirectory() as directory:
         "-i", str(source), "-c:a", "pcm_s16le_planar", "-f", "nut",
         str(ROOT / "channel-ten-planar.nut"),
     ], check=True)
+
+# Deliberately malformed inputs; keep declared WAV length unchanged.
+stereo = (ROOT / "channel-stereo.wav").read_bytes()
+assert stereo[:4] == b"RIFF" and stereo[36:40] == b"data"
+(ROOT / "malformed-empty.wav").write_bytes(b"")
+(ROOT / "malformed-header.wav").write_bytes(stereo[:12])
+(ROOT / "malformed-text.bin").write_bytes(b"This is not audio.\n")
+(ROOT / "no-audio.srt").write_bytes(b"1\n00:00:00,000 --> 00:00:01,000\nNo audio here.\n")
+(ROOT / "truncated-stereo.wav").write_bytes(stereo[:44 + 48 * 4])
+(ROOT / "truncated-stereo-tail.wav").write_bytes(stereo[:44 + 48 * 4 + 1])
