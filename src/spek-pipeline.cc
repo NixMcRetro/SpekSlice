@@ -173,7 +173,7 @@ struct spek_pipeline * spek_pipeline_open(
 
 bool spek_pipeline_result(const struct spek_pipeline *p, SpekAnalysisResult& result)
 {
-    if (!p || !p->result_ready.load()) return false;
+    if (!p || !p->finished.load() || !p->result_ready.load()) return false;
     result = p->result;
     return true;
 }
@@ -501,7 +501,7 @@ static void * reader_func(void *pp)
                 reader_sync(p, prev_pos = pos);
             }
         }
-        if (p->quit.load()) break;
+        if (p->quit.load() || p->callback_failed.load()) break;
         assert(len == -1);
     }
 

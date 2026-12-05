@@ -1,4 +1,6 @@
 #include <atomic>
+#include <new>
+#include <stdexcept>
 #include <cstdlib>
 #include <chrono>
 #include <condition_variable>
@@ -403,6 +405,15 @@ static void check_decoder_interruption()
     }
 }
 
+static bool wait_until_finished(const spek_pipeline *p)
+{
+    const auto deadline = std::chrono::steady_clock::now() + std::chrono::seconds(3);
+    while (!spek_pipeline_finished(p) && std::chrono::steady_clock::now() < deadline) {
+        std::this_thread::sleep_for(std::chrono::milliseconds(1));
+    }
+    return spek_pipeline_finished(p);
+}
+
 static void check_duration_mismatch()
 {
     FFT fft;
@@ -432,6 +443,7 @@ static void check_duration_mismatch()
         }
         test(label + " completed", true, complete);
         test(label + " status", count ? AudioError::OK : AudioError::NO_DECODED_AUDIO, spek_pipeline_error(p));
+        test(label + " reader finished", true, wait_until_finished(p));
         const bool ready = spek_pipeline_result(p, result);
         test(label + " result ready", count > 0, ready);
         spek_pipeline_close(p);
@@ -458,6 +470,52 @@ static void check_duration_mismatch()
     }
 }
 
+struct ThrowingCallbackState
+{
+    int fail_at;
+    bool allocation_failure;
+    int data_attempts = 0;
+    int terminal_attempts = 0;
+};
+
+static void throwing_callback(int, int sample, float *, void *opaque)
+{
+    auto& state = *static_cast<ThrowingCallbackState *>(opaque);
+    if (sample < 0) ++state.terminal_attempts;
+    else ++state.data_attempts;
+    if (sample == state.fail_at) {
+        if (state.allocation_failure) throw std::bad_alloc();
+        throw std::runtime_error("simulated event delivery failure");
+    }
+}
+
+static void check_callback_failures()
+{
+    FFT fft;
+    for (int fail_at : {2, -1}) {
+        for (bool allocation_failure : {true, false}) {
+            ThrowingCallbackState state{fail_at, allocation_failure};
+            auto *p = spek_pipeline_open(
+                std::unique_ptr<AudioFile>(new SyntheticAudio(5177, 193)),
+                fft.create(4), 0, 0, WINDOW_HANN, 37, throwing_callback, &state);
+            SpekAnalysisResult result;
+            const std::string label = std::string(fail_at < 0 ? "terminal" : "column") +
+                (allocation_failure ? " allocation failure" : " exception");
+            test(label + " open", AudioError::OK, spek_pipeline_error(p));
+            test(label + " not finished before start", false, spek_pipeline_finished(p));
+            spek_pipeline_start(p);
+            test(label + " finishes without throwing across thread", true, wait_until_finished(p));
+            test(label + " explicit error", allocation_failure ? AudioError::OUT_OF_MEMORY :
+                AudioError::CALLBACK_ERROR, spek_pipeline_error(p));
+            test(label + " success result unavailable", false, spek_pipeline_result(p, result));
+            spek_pipeline_close(p);
+            test(label + " no further column callbacks after failure", fail_at < 0 ? 37 : fail_at + 1,
+                state.data_attempts);
+            test(label + " one terminal attempt", 1, state.terminal_attempts);
+        }
+    }
+}
+
 void test_pipeline()
 {
     run("pipeline allocation failures and recovery", check_pipeline_allocations);
@@ -466,4 +524,5 @@ void test_pipeline()
     run("independent spectral slice reference", check_slice_scheduling);
     run("decoder interruption and terminal failures", check_decoder_interruption);
     run("decoded duration and partial final column", check_duration_mismatch);
+    run("callback allocation and terminal delivery failures", check_callback_failures);
 }

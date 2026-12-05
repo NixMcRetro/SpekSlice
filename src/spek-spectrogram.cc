@@ -288,7 +288,12 @@ void SpekSpectrogram::finish_analysis()
     SpekAnalysisResult pending;
     if (!this->terminal_seen && !spek_pipeline_error(this->pipeline) &&
         spek_pipeline_result(this->pipeline, pending) &&
-        this->received_columns != pending.completed_columns) return;
+        this->received_columns != pending.completed_columns) {
+        // A normally queued terminal event follows the column events. If
+        // both are lost, fail closed rather than wait forever. Allow about
+        // five seconds of GUI timer ticks for pending data to arrive.
+        if (++this->completion_wait_ticks < 100) return;
+    }
     if (!!spek_pipeline_error(this->pipeline)) {
         const auto message = wxString::FromUTF8(spek_pipeline_desc(this->pipeline,
             SpekPreferences::get().get_show_detailed_description()).c_str());
@@ -329,10 +334,6 @@ void SpekSpectrogram::finish_analysis()
     }
 
     return;
-}
-
-if (!this->pipeline || !this->image.IsOk() || !values || sample < 0 ||
-    sample >= this->image.GetWidth() || bands != this->image.GetHeight()) {
 }
 
 void SpekSpectrogram::render(wxDC& dc)
@@ -529,6 +530,7 @@ void SpekSpectrogram::start()
     this->analysis_complete = false;
     this->received_columns = 0;
     this->terminal_seen = false;
+    this->completion_wait_ticks = 0;
     this->duration_warning.clear();
     if (samples > 0) {
         this->analysis_failed = false;

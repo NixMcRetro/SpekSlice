@@ -58,6 +58,7 @@ private:
     wxTimer completion_timer;
     int received_columns = 0;
     bool terminal_seen = false;
+    int completion_wait_ticks = 0;
     uint64_t generation = 0;
     struct CallbackContext {
         SpekSpectrogram *owner;
