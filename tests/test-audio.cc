@@ -205,6 +205,8 @@ void test_audio()
     run("packed right silence", [] () { test_channels("channel-right-silent.wav", AV_SAMPLE_FMT_S16, {1, 0}); });
     run("packed four channels", [] () { test_channels("channel-four.wav", AV_SAMPLE_FMT_S16, {1, 3, 5, 7}); });
     run("planar stereo", [] () { test_channels("channel-stereo.m4a", AV_SAMPLE_FMT_S16P, {1, 7}); });
+    run("planar ten channels", [] () { test_channels("channel-ten-planar.nut", AV_SAMPLE_FMT_S16P,
+        {1, 2, 3, 4, 5, 6, 7, 8, 9, 10}); });
 
     Audio audio;
     for (const auto& item : files) {
