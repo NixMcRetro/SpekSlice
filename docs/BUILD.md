@@ -1,6 +1,6 @@
 # Build SpekSlice From Source
 
-This is an unbundled development build, not a public release. It retains upstream Spek-X branding and the baseline analysis engine with validated FFT accuracy corrections. Homebrew versions may change; the log records actual versions for comparison. Phase 2 was also built and exercised on an M5 Mac running macOS 27.2.1; later changes have been validated in hosted macOS 26 CI, not yet in a fresh macOS 27 GUI test.
+This is an unbundled development build, not a public release. It retains upstream Spek-X branding and the baseline analysis engine with validated FFT accuracy corrections. Homebrew versions may change; the log records actual versions for comparison. Phase 6G was built and exercised on an M5 Mac running macOS 27.2.1 (26B131), using FFmpeg 9.1, wxWidgets 3.3.4, Apple Clang 21.0.0, and deployment target 27.0.
 
 ## Prerequisites
 
@@ -33,4 +33,4 @@ The current CI is deliberately limited to a single standard Apple Silicon macOS 
 
 ## Known Outstanding Issues
 
-The modern FFmpeg double-precision RDFT and Nyquist correction, interleaved channel selection, and Blackman-Harris harmonic period correction have passed the expanded regression suite. The hosted suite has passed 1,101 assertions, including planar channel safety, decoder packet state, malformed input, and actual application export safety tests. Legacy FFmpeg, remaining allocation and frame validation, thread safety, and interactive GUI validation remain outstanding. Public binary distribution requires the [release checklist](THIRD-PARTY-NOTICES.md).
+The modern FFmpeg double-precision RDFT and Nyquist correction, interleaved channel selection, and Blackman-Harris harmonic period correction have passed the expanded regression suite. The native build at `24f58871104f32f4d2b72ae0ac5dae05a65180e2` passed 1,533 assertions and application export safety tests. Screenshots confirmed the 1 and 7 kHz stereo channels, two seconds of silence, 60 seconds of 2 kHz, short and longer tones, and unequal FLAC streams with a grey missing-data region. Hosted CI for the subsequent PNG naming change passed 1,539 assertions and application export safety. Native dialog retry, interactive invalid-file error presentation, and deliberate close during active analysis remain unverified. Legacy FFmpeg, other platforms, and uninterruptible I/O remain outside the verified coverage. Public binary distribution requires the [release checklist](THIRD-PARTY-NOTICES.md).

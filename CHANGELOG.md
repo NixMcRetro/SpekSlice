@@ -19,4 +19,11 @@ There is no public SpekSlice binary release yet. The changes below are developme
 - 🔒 **Source File Protection:** Require a new PNG destination and use exclusive creation; 1,101 assertions and application export tests passed ([PR #12](https://github.com/NixMcRetro/SpekSlice/pull/12)).
 - 📚 **Upstream Register:** Record all 179 open upstream reports and PRs ([PR #13](https://github.com/NixMcRetro/SpekSlice/pull/13)).
 
+- 📁 **Repository Organisation:** Tidied the documentation, build, and historical files without discarding Git history ([PR #14](https://github.com/NixMcRetro/SpekSlice/pull/14)).
+- 🛡️ **Frame, FFT, and Pipeline Safety:** Validate decoded frames, allocation failures, and timing arithmetic; 1,235 assertions passed ([PRs #15-17](https://github.com/NixMcRetro/SpekSlice/pull/17)).
+- 🔬 **Spectral Slice Accuracy:** Correct sample scheduling across decoder buffers, with independent DFT tests; 1,414 assertions passed ([PR #19](https://github.com/NixMcRetro/SpekSlice/pull/19)).
+- 🛠️ **Analysis Lifecycle:** Improve cancellation, stale event protection, decoder interruption, duration mismatch reporting, and callback failure handling; 1,533 assertions passed ([PR #22](https://github.com/NixMcRetro/SpekSlice/pull/22)).
+- 🍎 **Native Validation:** M5 macOS 27.2.1 build, 1,533 assertions, application export safety, and visual spectral checks passed. Native interaction checks remain outstanding.
+- 🖼️ **Export Names:** Suggest `track-wav.png` and unused numbered filenames while preserving exclusive creation; 1,539 assertions passed in hosted CI ([PR #23](https://github.com/NixMcRetro/SpekSlice/pull/23)).
+
 See [HERITAGE.md](docs/HERITAGE.md) for upstream commit attribution, and [ROADMAP.md](docs/ROADMAP.md) for outstanding work.
