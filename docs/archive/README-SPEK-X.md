@@ -1,8 +1,10 @@
 # Spek-X
 
+> Historical upstream README, not current SpekSlice release or build instructions. See the [archived original](https://github.com/NixMcRetro/SpekSlice/blob/31b134d10302cd1fbd5db4f5d8d5f78627049479/README-SPEK-X.md).
+
 [![CI](https://github.com/MikeWang000000/spek-X/actions/workflows/ci.yml/badge.svg?branch=main&event=push)](https://github.com/MikeWang000000/spek-X/actions/workflows/ci.yml)
 
-[[简体中文 Simplified Chinese]](./README-zh_CN.md)
+[[简体中文 Simplified Chinese]](README-SPEK-X-zh_CN.md)
 
 Spek-X (IPA: /spɛks/) is a fork of [Spek-alternative](https://github.com/withmorten/spek-alternative), which is originally derived from [Spek](https://github.com/alexkay/spek).
 
@@ -13,7 +15,7 @@ Spek is available on *BSD, GNU/Linux, Windows and macOS.
 
 Find out more about Spek on its website: <http://spek.cc/>
 
-<img src="./data/spek-screenshot.png" height="500">
+<img src="https://raw.githubusercontent.com/NixMcRetro/SpekSlice/31b134d10302cd1fbd5db4f5d8d5f78627049479/data/spek-screenshot.png" height="500">
 
 ## Spek-X 0.9.4 - 2025/2/6
 
@@ -64,7 +66,7 @@ Spek-X 0.9.0 Updates, since 0.8.2:
 
 ### Build Instructions
 
-[Windows](./dist/win/README.md) | [macOS](./dist/osx/README.md) | [Linux and other Unix-like systems](./INSTALL.md#building-from-the-git-repository)
+[Windows](../../dist/win/README.md) | [macOS](../../dist/osx/README.md) | [Linux and other Unix-like systems](INSTALL-SPEK-X.md#building-from-the-git-repository)
 
 ### Dependencies
 

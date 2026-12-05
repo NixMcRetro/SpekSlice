@@ -1,6 +1,8 @@
 # 安装说明
 
-[[英文 English]](./INSTALL.md)
+> 历史文档：以下安装说明仅适用于 Spek-X。[原始版本](https://github.com/NixMcRetro/SpekSlice/blob/31b134d10302cd1fbd5db4f5d8d5f78627049479/INSTALL-zh_CN.md)。
+
+[[英文 English]](INSTALL-SPEK-X.md)
 
 ## Windows 系统
 

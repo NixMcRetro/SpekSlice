@@ -11,7 +11,7 @@ For a security vulnerability, see [SECURITY.md](SECURITY.md) instead.
 ## 🔧 Make a Change
 
 1. Fork the repository if needed, and create a small branch from current main.
-2. Follow the [development build guide](dist/osx/BASELINE.md).
+2. Follow the [development build guide](docs/BUILD.md).
 3. For a correctness fix, add a regression test that reproduces the problem and show that it passes after the correction.
 4. Run the complete suite, and open a pull request explaining what changed and why.
 
@@ -19,11 +19,11 @@ Keep unrelated changes separate. Preserve existing behaviour unless the change i
 
 ## ✏️ A Few House Rules
 
-- Use Australian English, Oxford commas, Title Case headings, and ordinary hyphens in new documentation.
+- Use Australian English, Oxford commas, Title Case headings, and ordinary hyphens in new documentation. Give every Markdown table meaningful, nonempty column headings.
 - Be curious, clear, and conversational. A little personality is welcome; invented results aren't.
 - Keep original authorship, licence grants, and copyright notices intact. Link upstream commits and credit their authors when adapting changes.
 - Keep additions practical. New infrastructure, dependencies, and features should earn their keep.
 
-Contributions must be compatible with the existing project licensing. See [LICENSE](LICENSE), [LICENCE.md](LICENCE.md), and [HERITAGE.md](HERITAGE.md).
+Contributions must be compatible with the existing project licensing. See [LICENSE](LICENSE), [LICENCE.md](LICENCE.md), and [HERITAGE.md](docs/HERITAGE.md).
 
 Thanks for helping keep SpekSlice ticking along! 🎧

@@ -9,7 +9,7 @@ Ever wondered what's hiding in an audio file? SpekSlice turns sound into colour,
 ![Apple silicon](https://img.shields.io/badge/macOS-Apple%20silicon-555555)
 ![Status](https://img.shields.io/badge/status-in%20development-orange)
 
-🛠️ [**Build From Source**](dist/osx/BASELINE.md) | 🧭 [**Roadmap**](PROJECT.md) | 🐛 [**Report an Issue**](https://github.com/NixMcRetro/SpekSlice/issues)
+🛠️ [**Build From Source**](docs/BUILD.md) | 🧭 [**Roadmap**](docs/ROADMAP.md) | 🐛 [**Report an Issue**](https://github.com/NixMcRetro/SpekSlice/issues)
 
 ## ✨ What's Inside?
 
@@ -20,7 +20,7 @@ Ever wondered what's hiding in an audio file? SpekSlice turns sound into colour,
 | 🎚️ **Channel Selection** | Inspect individual audio channels, rather than accidentally analysing the same one twice |
 | 📐 **Window Functions** | Hann, Hamming, and Blackman-Harris for spectral analysis |
 | 🔬 **FFT Accuracy** | Double-precision modern RDFT, corrected Nyquist handling, and independent reference tests |
-| 🖼️ **Image Export** | Save a spectrogram as a PNG |
+| 🖼️ **Image Export** | Save a spectrogram as a new PNG without replacing existing files |
 | 🍎 **Apple Silicon** | Native ARM64 development builds on macOS |
 
 A spectrogram can reveal suspicious frequency cut-offs and other interesting patterns. It cannot, by itself, tell you the complete encoding history of a file or prove that a recording is lossless.
@@ -31,7 +31,7 @@ SpekSlice is an independent continuation of Spek-X, with Apple silicon and moder
 
 | Verified Environment | Result |
 | --- | --- |
-| macOS 26.7.2, ARM64, hosted CI | 879 regression assertions passed at Phase 5 |
+| macOS 26.7.2, ARM64, hosted CI | 1,101 regression assertions and application export safety tests passed |
 | macOS 27.2.1, M5 MacBook Air | Phase 2 native build, 504 assertions, and GUI smoke checks passed |
 
 The newer changes have passed hosted tests, but haven't yet had a fresh macOS 27 GUI test. Other platforms and the legacy FFmpeg transform path still need testing.
@@ -49,7 +49,7 @@ brew install autoconf automake libtool gettext intltool pkgconf ffmpeg wxwidgets
 bash dist/osx/baseline.sh
 ```
 
-The script prints the path to the built executable and runs the regression suite. See the [development build guide](dist/osx/BASELINE.md) for details, including the optional build directory setting.
+The script prints the path to the built executable and runs the regression suite. See the [development build guide](docs/BUILD.md) for details, including the optional build directory setting.
 
 ## 🧭 What's Next?
 
@@ -57,26 +57,28 @@ The script prints the path to the built executable and runs the regression suite
 - ✅ Establish a native Apple silicon baseline.
 - ✅ Correct FFT precision, channel selection, and Blackman-Harris window calculations.
 - ✅ Check the modern FFT against independent mathematical references.
-- 🔧 Improve decoder and application stability.
+- ✅ Protect source files from accidental image export overwrites.
+- 🔧 Improve remaining decoder and application stability.
 - 📦 Prepare native macOS packaging, branding, and release compliance.
 - 🎛️ Explore selective interface and analysis improvements.
 
 ## 📚 The Useful Bits
 
-- [Development build guide](dist/osx/BASELINE.md) - get it running
-- [Manual](MANUAL.md) - inherited controls and usage
+- [Development build guide](docs/BUILD.md) - get it running
+- [Manual](docs/MANUAL.md) - inherited controls and usage
 - [Changelog](CHANGELOG.md) - what's changed in SpekSlice
-- [Project checkpoint](PROJECT.md) - current development and roadmap
+- [Roadmap](docs/ROADMAP.md) - current development and planned phases
+- [Upstream register](docs/UPSTREAM.md) - related issues and feature ideas
+- [Installation](INSTALL.md) - supported development setup
 - [Contributing](CONTRIBUTING.md) - fixes, tests, and new ideas
 - [Security](SECURITY.md) - reporting security issues
-- [Original Spek-X README](README-SPEK-X.md) - historical upstream documentation and packages
-- [简体中文 (Spek-X documentation)](README-zh_CN.md) - inherited documentation, not a SpekSlice release guide
+- [Historical documentation](docs/archive/README.md) - original Spek-X guides and translations
 
 ## ❤️ Source and Credits
 
 SpekSlice is maintained by Nix McRetro and builds on the work of Alexander Kojevnikov and the original Spek contributors, withmorten and Spek-alternative, Mike Wang and Spek-X, and the wider community. Thanks to Safari77, headdirt, and hannesbraun for the upstream corrections and investigations that informed this work.
 
-The project uses [FFmpeg](https://ffmpeg.org/) and [wxWidgets](https://www.wxwidgets.org/). See the [heritage](HERITAGE.md), [full credits](CREDITS.md), [licence](LICENSE), [inherited notices](LICENCE.md), and [third-party release compliance](THIRD-PARTY-NOTICES.md). The original Git history and licence grants are preserved.
+The project uses [FFmpeg](https://ffmpeg.org/) and [wxWidgets](https://www.wxwidgets.org/). See the [heritage](docs/HERITAGE.md), [full credits](CREDITS.md), [licence](LICENSE), [inherited notices](LICENCE.md), and [third-party release compliance](docs/THIRD-PARTY-NOTICES.md). The original Git history and licence grants are preserved.
 
 SpekSlice is free software under the inherited GNU GPLv3 terms, including applicable later-version grants. It is not an official Spek or Spek-X release.
 

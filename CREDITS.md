@@ -7,7 +7,7 @@ SpekSlice is derived from Spek-X, Spek-alternative, and the original Spek. The o
 - Alexander Kojevnikov and the original Spek contributors - creation and development of Spek.
 - withmorten and Spek-alternative contributors - continuation and maintenance.
 - Mike Wang and Spek-X contributors - modernisation, dependency updates, and architecture support.
-- NixMcRetro - SpekSlice maintenance.
+- Nix McRetro - SpekSlice maintenance.
 
 ## Accuracy Improvements
 
@@ -15,7 +15,14 @@ SpekSlice is derived from Spek-X, Spek-alternative, and the original Spek. The o
 - Sami Farin (Safari77) - interleaved audio channel correction ([original Spek PR #321](https://github.com/alexkay/spek/pull/321)).
 - headdirt - Blackman-Harris harmonic period correction ([original Spek PR #346](https://github.com/alexkay/spek/pull/346)).
 
-See the import ledger in [HERITAGE.md](HERITAGE.md) for the original commit references and SpekSlice changes.
+See the import ledger in [HERITAGE.md](docs/HERITAGE.md) for the original commit references and SpekSlice changes.
+
+## Source File Protection
+
+- EriksR1 - reported accidental audio overwrites when opening multiple files ([Spek-X #30](https://github.com/MikeWang000000/spek-X/issues/30)).
+- lszommer1 - reported unprompted image overwrites ([Spek #110](https://github.com/alexkay/spek/issues/110)).
+
+Both reports informed the exclusive-create export correction in [PR #12](https://github.com/NixMcRetro/SpekSlice/pull/12).
 
 ## Artwork and Translations
 
@@ -27,4 +34,4 @@ ChefSourOG and Spek-Xtra contributors are acknowledged for their related work. N
 
 Thanks to the FFmpeg, wxWidgets, and other library teams.
 
-See [HERITAGE.md](HERITAGE.md) for provenance and [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md) for release compliance.
+See [HERITAGE.md](docs/HERITAGE.md) for provenance and [THIRD-PARTY-NOTICES.md](docs/THIRD-PARTY-NOTICES.md) for release compliance.

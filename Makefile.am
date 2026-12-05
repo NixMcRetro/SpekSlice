@@ -8,7 +8,12 @@ SUBDIRS = \
 EXTRA_DIST = \
 	INSTALL.md \
 	LICENCE.md \
-	MANUAL.md \
+	LICENSE \
+	CREDITS.md \
+	CHANGELOG.md \
+	CONTRIBUTING.md \
+	SECURITY.md \
+	docs \
 	README.md \
 	intltool-extract.in \
 	intltool-merge.in \
