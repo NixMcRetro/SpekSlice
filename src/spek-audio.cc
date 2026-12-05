@@ -312,7 +312,8 @@ int AudioFileImpl::read()
                 uint8_t *data;
                 int offset;
                 if (is_planar) {
-                    data = this->frame->data[this->channel];
+                    // extended_data contains all channel planes, including those beyond data[8].
+                    data = this->frame->extended_data[this->channel];
                     offset = sample;
                 } else {
                     data = this->frame->data[0];
