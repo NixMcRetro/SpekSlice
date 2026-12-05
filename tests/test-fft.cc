@@ -1,4 +1,8 @@
 #include "spek-fft.h"
+#include "spek-window-function.h"
+
+#include <algorithm>
+#include <vector>
 
 #include "test.h"
 
@@ -96,9 +100,67 @@ static void test_nyquist()
     }
 }
 
+// Independent double-precision reference; no lookup table or modulo indexing.
+static double reference_window(enum window_function f, int i, int n)
+{
+    constexpr double pi = 3.14159265358979323846;
+    const double x = 2.0 * pi * i / (n - 1);
+    switch (f) {
+    case WINDOW_HANN:
+        return 0.5 * (1.0 - std::cos(x));
+    case WINDOW_HAMMING:
+        return 0.53836 - 0.46164 * std::cos(x);
+    case WINDOW_BLACKMAN_HARRIS:
+        return 0.35875 - 0.48829 * std::cos(x)
+            + 0.14128 * std::cos(2.0 * x) - 0.01168 * std::cos(3.0 * x);
+    default:
+        assert(false);
+        return 0.0;
+    }
+}
+
+static void test_windows()
+{
+    const char *names[] = {"Hann", "Hamming", "Blackman-Harris"};
+    const double endpoints[] = {0.0, 0.07672, 0.00006};
+    // Float cosine-table rounding is allowed; the reference uses double.
+    constexpr double tolerance = 1e-6;
+    for (int nbits = FFT_BITS_MIN; nbits <= FFT_BITS_MAX; ++nbits) {
+        const int n = 1 << nbits;
+        std::vector<float> coss(n);
+        fill_window_cosines(coss.data(), n);
+        for (int type = 0; type < WINDOW_COUNT; ++type) {
+            const auto f = static_cast<enum window_function>(type);
+            const std::string label = std::string(names[type]) + " N=" + std::to_string(n);
+            double max_error = 0.0;
+            double max_asymmetry = 0.0;
+            bool finite = true;
+            for (int i = 0; i < n; ++i) {
+                const double actual = get_window(f, i, coss.data(), n);
+                const double mirror = get_window(f, n - 1 - i, coss.data(), n);
+                finite = finite && std::isfinite(actual) && std::isfinite(mirror);
+                max_error = std::max(max_error, std::abs(actual - reference_window(f, i, n)));
+                max_asymmetry = std::max(max_asymmetry, std::abs(actual - mirror));
+            }
+            if (!finite || max_error > tolerance || max_asymmetry > tolerance) {
+                std::cerr << label << ": maximum reference error " << max_error
+                          << ", maximum asymmetry " << max_asymmetry << std::endl;
+            }
+            test(label + " all coefficients", true, finite && max_error <= tolerance);
+            test(label + " symmetry", true, finite && max_asymmetry <= tolerance);
+            const double first = get_window(f, 0, coss.data(), n);
+            const double last = get_window(f, n - 1, coss.data(), n);
+            test(label + " endpoints", true,
+                std::abs(first - endpoints[type]) <= tolerance &&
+                std::abs(last - endpoints[type]) <= tolerance);
+        }
+    }
+}
+
 void test_fft()
 {
     run("fft const", test_const);
     run("fft sine", test_sine);
     run("fft nyquist", test_nyquist);
+    run("window coefficients", test_windows);
 }

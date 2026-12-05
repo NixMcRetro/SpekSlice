@@ -14,6 +14,7 @@
 #include "spek-preferences.h"
 
 #include "spek-pipeline.h"
+#include "spek-window-function.h"
 
 #define ngettext wxPLURAL
 
@@ -95,10 +96,7 @@ struct spek_pipeline * spek_pipeline_open(
     if (!p->file->get_error()) {
         p->nfft = p->fft->get_input_size();
         p->coss = (float*)malloc(p->nfft * sizeof(float));
-        float cf = 2.0f * (float)M_PI / (p->nfft - 1.0f);
-        for (int i = 0; i < p->nfft; ++i) {
-            p->coss[i] = cosf(cf * i);
-        }
+        fill_window_cosines(p->coss, p->nfft);
         p->input_size = p->nfft * (NFFT * 2 + 1);
         p->input = (float*)malloc(p->input_size * sizeof(float));
         p->output = (float*)malloc(p->fft->get_output_size() * sizeof(float));
@@ -370,20 +368,6 @@ static void reader_sync(struct spek_pipeline *p, int pos)
     p->input_pos = pos;
     pthread_cond_signal(&p->worker_cond);
     pthread_mutex_unlock(&p->worker_mutex);
-}
-
-static float get_window(enum window_function f, int i, float *coss, int n) {
-    switch (f) {
-    case WINDOW_HANN:
-        return 0.5f * (1.0f - coss[i]);
-    case WINDOW_HAMMING:
-        return 0.53836f - 0.46164f * coss[i];
-    case WINDOW_BLACKMAN_HARRIS:
-        return 0.35875f - 0.48829f * coss[i] + 0.14128f * coss[2*i % n] - 0.01168f * coss[3*i % n];
-    default:
-        assert(false);
-        return 0.0f;
-    }
 }
 
 static void * worker_func(void *pp)
