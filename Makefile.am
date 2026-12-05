@@ -22,6 +22,7 @@ EXTRA_DIST = \
 	dist/osx/test-export.py \
 	dist/osx/benchmark.py \
 	dist/osx/inventory-dependencies.py \
+	dist/osx/package-portable.py \
 	dist/osx/README.md \
 	intltool-extract.in \
 	intltool-merge.in \
