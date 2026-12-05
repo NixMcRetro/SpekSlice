@@ -78,6 +78,10 @@ echo "Bundle version matches application: $full_version"
 if [ "${SPEKSLICE_BUNDLE_TEST_EXPORT:-0}" = 1 ]; then
     python3 "$root/dist/osx/test-export.py" "$app/Contents/MacOS/SpekSlice"
 fi
+if [ "${GITHUB_ACTIONS:-false}" = true ] || [ "${SPEKSLICE_INVENTORY:-0}" = 1 ]; then
+    python3 "$root/dist/osx/inventory-dependencies.py" --self-test
+    python3 "$root/dist/osx/inventory-dependencies.py" "$app/Contents/MacOS/SpekSlice" | tee "$work/Dependency-Inventory.json"
+fi
 echo "LOCAL BUNDLE: PASS"
 echo "Local app: $app"
 echo "Local Homebrew dependencies required. Not a portable or approved public release."
