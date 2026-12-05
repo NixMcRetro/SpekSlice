@@ -268,6 +268,9 @@ std::string spek_pipeline_desc(const struct spek_pipeline *pipeline)
     case AudioError::BAD_SAMPLE_FORMAT:
         error = _("Unsupported sample format");
         break;
+    case AudioError::INVALID_ANALYSIS_SIZE:
+        error = _("Invalid analysis size");
+        break;
     case AudioError::OK:
         break;
     }

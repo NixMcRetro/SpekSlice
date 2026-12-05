@@ -137,6 +137,55 @@ static void test_channels(const std::string& name, AVSampleFormat format,
     }
 }
 
+static void test_invalid_start()
+{
+    Audio audio;
+    // An open failure must retain its original error, even if start is called.
+    {
+        auto file = audio.open(SAMPLES_DIR "/no.file", 0);
+        test("missing file error", AudioError::CANNOT_OPEN_FILE, file->get_error());
+        file->start(0, 1024);
+        test("preserve open error", AudioError::CANNOT_OPEN_FILE, file->get_error());
+        test("missing file read", -1, file->read());
+    }
+
+    const int invalid[][2] = {{-1, 1024}, {2, 1024}, {0, 0}, {0, -1}};
+    for (const auto& args : invalid) {
+        auto file = audio.open(SAMPLES_DIR "/channel-stereo.wav", 0);
+        test("open stereo", AudioError::OK, file->get_error());
+        if (!!file->get_error()) {
+            continue;
+        }
+        file->start(args[0], args[1]);
+        test("reject invalid start", true, !!file->get_error());
+        test("invalid start read", -1, file->read());
+        test("no interval configured", static_cast<int64_t>(0), file->get_error_base());
+    }
+
+    // A failed stream selection is not a valid stream to initialise.
+    auto missing_stream = audio.open(SAMPLES_DIR "/channel-stereo.wav", 1);
+    test("missing stream error", AudioError::NO_AUDIO, missing_stream->get_error());
+    missing_stream->start(0, 1024);
+    test("preserve stream error", AudioError::NO_AUDIO, missing_stream->get_error());
+    test("missing stream read", -1, missing_stream->read());
+
+    // A subsequent independently opened valid file still decodes normally.
+    auto valid = audio.open(SAMPLES_DIR "/channel-stereo.wav", 0);
+    test("reopen valid file", AudioError::OK, valid->get_error());
+    if (!valid->get_error()) {
+        valid->start(1, 1024);
+        test("valid start", AudioError::OK, valid->get_error());
+        int total = 0;
+        int len = 0;
+        while ((len = valid->read()) > 0) {
+            total += len;
+        }
+        test("valid sample count", 96, total);
+        test("valid EOF", 0, len);
+        test("repeated EOF", 0, valid->read());
+    }
+}
+
 void test_audio()
 {
 #if LIBAVFORMAT_VERSION_MAJOR >= 62
@@ -207,6 +256,8 @@ void test_audio()
     run("planar stereo", [] () { test_channels("channel-stereo.m4a", AV_SAMPLE_FMT_S16P, {1, 7}); });
     run("planar ten channels", [] () { test_channels("channel-ten-planar.nut", AV_SAMPLE_FMT_S16P,
         {1, 2, 3, 4, 5, 6, 7, 8, 9, 10}); });
+
+    run("invalid decoder start and recovery", test_invalid_start);
 
     Audio audio;
     for (const auto& item : files) {

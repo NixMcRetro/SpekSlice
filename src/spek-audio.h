@@ -50,6 +50,7 @@ enum class AudioError
     NO_CHANNELS,
     CANNOT_OPEN_DECODER,
     BAD_SAMPLE_FORMAT,
+    INVALID_ANALYSIS_SIZE,
 };
 
 inline bool operator!(AudioError error) {

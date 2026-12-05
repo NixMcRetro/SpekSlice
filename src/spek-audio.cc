@@ -235,11 +235,19 @@ AudioFileImpl::~AudioFileImpl()
 
 void AudioFileImpl::start(int channel, int samples)
 {
-    this->channel = channel;
-    if (channel < 0 || channel >= this->channels) {
-        assert(false);
-        this->error = AudioError::NO_CHANNELS;
+    // Preserve the original open error and never access an invalid stream.
+    if (!!this->error) {
+        return;
     }
+    if (channel < 0 || channel >= this->channels) {
+        this->error = AudioError::NO_CHANNELS;
+        return;
+    }
+    if (samples <= 0) {
+        this->error = AudioError::INVALID_ANALYSIS_SIZE;
+        return;
+    }
+    this->channel = channel;
 
     AVStream *stream = this->format_context->streams[this->audio_stream];
     int64_t rate = this->sample_rate * (int64_t)stream->time_base.num;
