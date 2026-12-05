@@ -10,7 +10,8 @@ libspek_a_SOURCES = \
 	spek-pipeline.cc \
 	spek-pipeline.h \
 	spek-utils.cc \
-	spek-utils.h
+	spek-utils.h \
+	spek-window-function.h
 
 libspek_a_CPPFLAGS = \
 	-include config.h \
