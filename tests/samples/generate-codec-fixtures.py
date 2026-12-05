@@ -187,3 +187,48 @@ run("-i", root / "benchmark.wav", "-c:a", "flac", root / "benchmark.flac")
 run("-i", root / "benchmark.wav", "-c:a", "libmp3lame", "-b:a", "192k",
     root / "benchmark.mp3")
 print("PERFORMANCE FIXTURES: READY (30 s stereo WAV, FLAC, MP3)")
+
+# S354: retain decoder gapless semantics and independently measure the actual
+# CLI-decoded count, rather than assume container duration equals PCM length.
+# Non-frame-aligned durations and asymmetric boundaries expose trimming errors.
+manifest = []
+for hz in (44100, 48000):
+    for label, count in (("short", hz // 10 + 17), ("long", hz * 3 + 53)):
+        stem = f"gapless-{hz}-{label}"
+        source = root / f"{stem}.wav"
+        with wave.open(str(source), "wb") as f:
+            f.setparams((2, 2, hz, 0, "NONE", "not compressed"))
+            pcm = bytearray()
+            for i in range(count):
+                # Distinct channel tones and distinct start/end regions.
+                left = round(8000 * math.sin(2 * math.pi * (1200 if i < count // 2 else 2700) * i / hz))
+                right = round(6500 * math.sin(2 * math.pi * (5300 if i < count // 2 else 7200) * i / hz))
+                if i == 0:
+                    left, right = 16000, -12000
+                if i == count - 1:
+                    left, right = -9000, 14000
+                pcm.extend(struct.pack("<hh", left, right))
+            f.writeframes(pcm)
+        for kind, ext, opts in (
+            ("cbr", "mp3", ["-c:a", "libmp3lame", "-b:a", "192k"]),
+            ("vbr", "mp3", ["-c:a", "libmp3lame", "-q:a", "2"]),
+            ("aac", "m4a", ["-c:a", "aac", "-b:a", "192k"]),
+        ):
+            prefix = f"{stem}-{kind}"
+            target = root / f"{prefix}.{ext}"
+            run("-i", source, *opts, target)
+            counts = []
+            for c in range(2):
+                ref = root / f"{prefix}-{c}.f32"
+                run("-i", target, "-map", "0:a:0", "-af", f"pan=mono|c0=c{c}",
+                    "-c:a", "pcm_f32le", "-f", "f32le", ref)
+                size = ref.stat().st_size
+                if size % 4 or not size:
+                    raise RuntimeError(f"Invalid decoded reference: {ref}")
+                counts.append(size // 4)
+            if counts[0] != counts[1] or abs(counts[0] - count) > 4096:
+                raise RuntimeError(f"Unexpected gapless reference count: {target}: {counts}")
+            manifest.append(f"{target.name} {prefix} {counts[0]} {hz} {count}\n")
+            print(f"GAPLESS REFERENCE: {target.name} source={count} decoded={counts[0]} rate={hz}")
+(root / "gapless-cases.txt").write_text("".join(manifest), encoding="ascii")
+print("GAPLESS FIXTURES: READY (12 MP3 CBR/VBR and AAC cases)")
