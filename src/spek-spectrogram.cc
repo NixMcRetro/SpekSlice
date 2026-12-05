@@ -5,6 +5,7 @@
 
 #include "spek-audio.h"
 #include "spek-events.h"
+#include "spek-export.h"
 #include "spek-fft.h"
 #include "spek-platform.h"
 #include "spek-preferences.h"
@@ -83,13 +84,24 @@ void SpekSpectrogram::open(const wxString& path, const wxString& pngpath)
     Refresh();
 }
 
-void SpekSpectrogram::save(const wxString& path)
+bool SpekSpectrogram::save(const wxString& path)
 {
+    if (!spek_new_png_path(path)) {
+        return false;
+    }
     wxSize size = GetClientSize();
+    if (size.GetWidth() <= 0 || size.GetHeight() <= 0) {
+        return false;
+    }
     wxBitmap bitmap(size.GetWidth(), size.GetHeight());
-    wxMemoryDC dc(bitmap);
-    render(dc);
-    bitmap.SaveFile(path, wxBITMAP_TYPE_PNG);
+    if (!bitmap.IsOk()) {
+        return false;
+    }
+    {
+        wxMemoryDC dc(bitmap);
+        render(dc);
+    }
+    return spek_write_new_png(path, bitmap.ConvertToImage());
 }
 
 void SpekSpectrogram::on_char(wxKeyEvent& evt)
@@ -209,7 +221,13 @@ void SpekSpectrogram::on_have_sample(wxEvent& event)
         this->stop();
 
         if (!this->pngpath.IsEmpty()) {
-            this->save(this->pngpath);
+            const wxString output = this->pngpath;
+            this->pngpath.clear();
+            const bool saved = this->save(output);
+            spek_export_exit_status = saved ? 0 : 1;
+            if (!saved) {
+                wxFprintf(stderr, _("Cannot save new PNG: %s\n"), output);
+            }
             this->GetParent()->Close(true);
         }
 

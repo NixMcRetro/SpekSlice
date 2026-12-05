@@ -56,6 +56,11 @@ else
     find "$build/tests" -name '*.log' -type f -exec cat {} \;
     exit 1
 fi
+# Exercise the actual app on hosted macOS and when explicitly requested locally.
+if [ "${GITHUB_ACTIONS:-false}" = true ] || [ "${SPEKSLICE_TEST_EXPORT_APP:-0}" = 1 ]; then
+    echo "=== Application export safety (synthetic fixtures only) ==="
+    python3 "$root/dist/osx/test-export.py" "$build/src/spek"
+fi
 echo "BASELINE BUILD: PASS"
 echo "Development executable: $build/src/spek"
 echo "Build log: $build/baseline.log"

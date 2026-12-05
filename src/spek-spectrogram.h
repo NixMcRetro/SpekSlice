@@ -18,7 +18,7 @@ public:
     SpekSpectrogram(wxFrame *parent);
     ~SpekSpectrogram();
     void open(const wxString& path, const wxString& pngpath);
-    void save(const wxString& path);
+    bool save(const wxString& path);
 
 private:
     void on_char(wxKeyEvent& evt);

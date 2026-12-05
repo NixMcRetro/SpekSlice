@@ -18,7 +18,7 @@ Spek-X - Acoustic Spectrum Analyser
 :   Audio file to be analyzed.
 
 `PNG`
-:   Write spectrogram to this PNG file then exit.
+:   Write spectrogram to a **new** `.png` file, then exit. Existing files are never replaced, including existing PNG images, links, and audio files. A failed write may leave a partial newly created file.
 
 `WIDTH`
 :   Initial width of the spectrum in pixels.

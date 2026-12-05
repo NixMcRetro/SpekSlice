@@ -109,7 +109,7 @@ The following related reports are consolidated for planning, not discarded.
 | [S103](https://github.com/alexkay/spek/issues/103) | Issue | sorinmisu | Be able to load two audio files  | Multi-File Comparison | P2 | 9 | Pending review | N/A - report |
 | [S105](https://github.com/alexkay/spek/pull/105) | PR | bernhardu | Add option to record from default microphone. | Pending assessment | P3 | TBD | Pending review | PR head `f1921821d807ab42d80c55de4d24e3664e00d982`; patch attribution pending |
 | [S106](https://github.com/alexkay/spek/issues/106) | Issue | nevesnunes | Spectrogram's background not being painted | Bug candidate - investigate | P1 | 6-7 / 12 | Pending review | N/A - report |
-| [S110](https://github.com/alexkay/spek/issues/110) | Issue | lszommer1 | Overwrites file without warning! | Safety candidate; GUI/CLI | P0 | 6 | PR #12; validation pending | N/A - report |
+| [S110](https://github.com/alexkay/spek/issues/110) | Issue | lszommer1 | Overwrites file without warning! | Source protection merged; CLI verified, GUI smoke pending | P0 (gate) | 6 | PR #12; 1,101/1,101 plus real CLI export safety on both CI runs | N/A - report |
 | [S113](https://github.com/alexkay/spek/issues/113) | Issue | jlbrad1984 | Can not view kHz menu | Bug candidate - investigate | P1 | 6-7 / 12 | Pending review | N/A - report |
 | [S121](https://github.com/alexkay/spek/issues/121) | Issue | colin-marshall | Album art adds silence to the end of spectrogram | Metadata-dependent duration | P1 | 6/10 | Compare A17; reproduction pending | N/A - report |
 | [S125](https://github.com/alexkay/spek/issues/125) | Issue | euNor-OSL | Please support the ofr format | Codec Support | P2 | 6-12 | Pending review | N/A - report |
@@ -238,7 +238,7 @@ The following related reports are consolidated for planning, not discarded.
 | [X20](https://github.com/MikeWang000000/spek-X/issues/20) | Issue | megapro17 | almost two times slower than original | Bug candidate - investigate | P1 | 6-7 / 12 | Pending review | N/A - report |
 | [X22](https://github.com/MikeWang000000/spek-X/issues/22) | Issue | FabianLoRs | Edit: [req] Ubuntu and Appimage | Pending assessment | P3 | TBD | Pending review | N/A - report |
 | [X25](https://github.com/MikeWang000000/spek-X/issues/25) | Issue | ghost | Auto-create an entire folder | Batch PNG | P2 | 11 | Pending review | N/A - report |
-| [X30](https://github.com/MikeWang000000/spek-X/issues/30) | Issue | EriksR1 | Opening multiple audio files overwrites one of them to an image | Safety candidate; GUI/CLI | P0 | 6 | PR #12; validation pending | N/A - report |
+| [X30](https://github.com/MikeWang000000/spek-X/issues/30) | Issue | EriksR1 | Opening multiple audio files overwrites one of them to an image | Source protection merged; CLI verified, GUI smoke pending | P0 (gate) | 6 | PR #12; 1,101/1,101 plus real CLI export safety on both CI runs | N/A - report |
 | [X31](https://github.com/MikeWang000000/spek-X/issues/31) | Issue | lgafcg | [Req] Option for logarithmic frequency scale | Frequency Range and Log Scale | P2 | 8 | Pending review | N/A - report |
 | [X32](https://github.com/MikeWang000000/spek-X/issues/32) | Issue | r5to | [Req] Close by Esc | Escape Close | P2 | 7 | Pending review | N/A - report |
 | [X33](https://github.com/MikeWang000000/spek-X/issues/33) | Issue | tkp206093 | Can't remember window position and size | Window Geometry | P2 | 7 | Pending review | N/A - report |

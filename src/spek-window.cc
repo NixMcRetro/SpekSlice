@@ -261,7 +261,7 @@ void SpekWindow::on_save(wxCommandEvent&)
         this->cur_dir,
         wxEmptyString,
         filters,
-        wxFD_SAVE | wxFD_OVERWRITE_PROMPT
+        wxFD_SAVE
     );
 
     // Suggested name is <file_name>.png
@@ -275,7 +275,10 @@ void SpekWindow::on_save(wxCommandEvent&)
 
     if (dlg->ShowModal() == wxID_OK) {
         this->cur_dir = dlg->GetDirectory();
-        this->spectrogram->save(dlg->GetPath());
+        if (!this->spectrogram->save(dlg->GetPath())) {
+            wxMessageBox(_("Cannot save spectrogram. Choose a new .png filename."),
+                _("Save Spectrogram"), wxOK | wxICON_ERROR, this);
+        }
     }
 
     dlg->Destroy();

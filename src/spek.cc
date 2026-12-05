@@ -3,6 +3,7 @@
 #include <wx/socket.h>
 
 #include "spek-artwork.h"
+#include "spek-export.h"
 #include "spek-platform.h"
 #include "spek-preferences.h"
 
@@ -29,6 +30,8 @@ private:
 #endif
     bool quit;
 };
+
+int spek_export_exit_status = 0;
 
 IMPLEMENT_APP(Spek)
 
@@ -116,28 +119,20 @@ bool Spek::OnInit()
     }
     if (parser.GetParamCount() > 1) {
         wxString pngpath = parser.GetParam(1);
-        wxFileName png_path(pngpath);
-        png_path.MakeAbsolute();
-        wxFileName file_path(this->path);
-
-        if (!(png_path.IsDirWritable() || png_path.IsFileWritable())) {
-            wxPrintf(_("PNG \"%s\" is not writable"), pngpath);
+        if (!spek_new_png_path(pngpath)) {
+            wxFprintf(stderr, _("PNG output must be a new .png file: %s"), pngpath);
 #ifndef OS_WIN
             wxPrintf("\n");
 #endif
             this->quit = true;
             return false;
         }
-        if (png_path.SameAs(file_path)) {
-            wxPrintf(_("PNG \"%s\" is same as FILE \"%s\""), pngpath, this->path);
-#ifndef OS_WIN
-            wxPrintf("\n");
-#endif
-            this->quit = true;
+        if (!wxFileName::FileExists(this->path)) {
+            wxFprintf(stderr, _("Audio input does not exist: %s\n"), this->path);
             return false;
         }
-
         this->pngpath = pngpath;
+        spek_export_exit_status = 1;
     }
     if (parser.GetParamCount() > 3) {
         wxString width_str = parser.GetParam(2);
@@ -161,7 +156,8 @@ int Spek::OnRun()
         return 0;
     }
 
-    return wxApp::OnRun();
+    const int result = wxApp::OnRun();
+    return spek_export_exit_status ? spek_export_exit_status : result;
 }
 
 #ifdef OS_OSX
