@@ -1,4 +1,5 @@
 #include <assert.h>
+#include <atomic>
 
 extern "C" {
 #define __STDC_CONSTANT_MACROS
@@ -9,6 +10,7 @@ extern "C" {
 }
 
 #include "spek-audio.h"
+#include "spek-audio-packet-pump.h"
 
 class AudioFileImpl : public AudioFile
 {
@@ -22,7 +24,7 @@ public:
     void start(int channel, int samples) override;
     int read() override;
 
-    AudioError get_error() const override { return this->error; }
+    AudioError get_error() const override { return this->error.load(); }
     std::string get_codec_name() const override { return this->codec_name; }
     int get_bit_rate() const override { return this->bit_rate; }
     int get_sample_rate() const override { return this->sample_rate; }
@@ -36,7 +38,7 @@ public:
     int64_t get_error_base() const override { return this->error_base; }
 
 private:
-    AudioError error;
+    std::atomic<AudioError> error;
     AVFormatContext *format_context;
     AVCodecContext *codec_context;
     int audio_stream;
@@ -52,6 +54,7 @@ private:
 
     AVPacket *packet;
     AVFrame *frame;
+    AudioPacketPump packet_pump;
     int buffer_len;
     float *buffer;
     // TODO: these guys don't belong here, move them somewhere else when revamping the pipeline
@@ -236,7 +239,7 @@ AudioFileImpl::~AudioFileImpl()
 void AudioFileImpl::start(int channel, int samples)
 {
     // Preserve the original open error and never access an invalid stream.
-    if (!!this->error) {
+    if (!!this->get_error()) {
         return;
     }
     if (channel < 0 || channel >= this->channels) {
@@ -259,106 +262,91 @@ void AudioFileImpl::start(int channel, int samples)
 
 int AudioFileImpl::read()
 {
-    if (!!this->error) {
+    if (!!this->get_error()) {
         // Stop on error.
         return -1;
     }
 
-    // This runs a state machine to allow incremental calls to decode and return the next chunk of samples.
-    // FFmpeg docs: https://ffmpeg.org/doxygen/5.1/group__lavc__encdec.html
     for (;;) {
-        if (!this->packet) {
-            // Finished decoding.
+        const int status = this->packet_pump.next(
+            [&] () { return avcodec_receive_frame(this->codec_context, this->frame); },
+            [&] () {
+                int ret;
+                while ((ret = av_read_frame(this->format_context, this->packet)) >= 0) {
+                    if (this->packet->stream_index == this->audio_stream) {
+                        break;
+                    }
+                    av_packet_unref(this->packet);
+                }
+                return ret;
+            },
+            [&] (bool drain) {
+                return avcodec_send_packet(this->codec_context, drain ? nullptr : this->packet);
+            },
+            [&] () { av_packet_unref(this->packet); }
+        );
+        if (status < 0) {
+            this->error = AudioError::DECODER_READ_ERROR;
+            return -1;
+        }
+        if (status == 0) {
             return 0;
         }
 
-        // Read the next packet.
-        int ret = 0;
-        while ((ret = av_read_frame(this->format_context, this->packet)) >= 0) {
-            if (this->packet->stream_index == this->audio_stream) {
-                break;
-            }
-            av_packet_unref(this->packet);
-        }
-
-        if (ret < 0) {
-            // End of file or error, empty the packet to flush the decoder.
-            av_packet_unref(this->packet);
-            av_packet_free(&this->packet);
-            this->packet = nullptr;
-        }
-
-        ret = avcodec_send_packet(this->codec_context, this->packet);
-        if (this->packet) {
-            av_packet_unref(this->packet);
-        }
-        if (ret < 0) {
-            // Skip the packet.
+        int samples = this->frame->nb_samples;
+        if (samples == 0) {
+            // Occasionally the frame has no samples, move on to the next one.
+            av_frame_unref(this->frame);
             continue;
         }
-
-        // The packet can contain multiple frames, read all of them.
-        int total_samples = 0;
-        while ((ret = avcodec_receive_frame(this->codec_context, this->frame)) >= 0) {
-            int samples = this->frame->nb_samples;
-            if (samples == 0) {
-                // Occasionally the frame has no samples, move on to the next one.
-                av_frame_unref(this->frame);
-                continue;
-            }
-            // We have the data, normalise and write to the buffer.
-            if ((total_samples + samples) > this->buffer_len) {
-                this->buffer = static_cast<float*>(
-                    av_realloc(this->buffer, (total_samples + samples) * sizeof(float))
-                );
-                this->buffer_len = total_samples + samples;
-            }
-
-            AVSampleFormat format = static_cast<AVSampleFormat>(this->frame->format);
-            int is_planar = av_sample_fmt_is_planar(format);
-            for (int sample = 0; sample < samples; ++sample) {
-                uint8_t *data;
-                int offset;
-                if (is_planar) {
-                    // extended_data contains all channel planes, including those beyond data[8].
-                    data = this->frame->extended_data[this->channel];
-                    offset = sample;
-                } else {
-                    data = this->frame->data[0];
-                    offset = sample * this->channels + this->channel;
-                }
-                float value;
-                switch (format) {
-                case AV_SAMPLE_FMT_S16:
-                case AV_SAMPLE_FMT_S16P:
-                    value = reinterpret_cast<int16_t*>(data)[offset]
-                        / static_cast<float>(INT16_MAX);
-                    break;
-                case AV_SAMPLE_FMT_S32:
-                case AV_SAMPLE_FMT_S32P:
-                    value = reinterpret_cast<int32_t*>(data)[offset]
-                        / static_cast<float>(INT32_MAX);
-                    break;
-                case AV_SAMPLE_FMT_FLT:
-                case AV_SAMPLE_FMT_FLTP:
-                    value = reinterpret_cast<float*>(data)[offset];
-                    break;
-                case AV_SAMPLE_FMT_DBL:
-                case AV_SAMPLE_FMT_DBLP:
-                    value = reinterpret_cast<double*>(data)[offset];
-                    break;
-                default:
-                    value = 0.0f;
-                    break;
-                }
-                this->buffer[total_samples + sample] = value;
-            }
-            total_samples += samples;
-            av_frame_unref(this->frame);
+        // We have the data, normalise and write to the buffer.
+        if (samples > this->buffer_len) {
+            this->buffer = static_cast<float*>(
+                av_realloc(this->buffer, samples * sizeof(float))
+            );
+            this->buffer_len = samples;
         }
-        if (total_samples > 0) {
-            return total_samples;
+
+        AVSampleFormat format = static_cast<AVSampleFormat>(this->frame->format);
+        int is_planar = av_sample_fmt_is_planar(format);
+        for (int sample = 0; sample < samples; ++sample) {
+            uint8_t *data;
+            int offset;
+            if (is_planar) {
+                // extended_data contains all channel planes, including those beyond data[8].
+                data = this->frame->extended_data[this->channel];
+                offset = sample;
+            } else {
+                data = this->frame->data[0];
+                offset = sample * this->channels + this->channel;
+            }
+            float value;
+            switch (format) {
+            case AV_SAMPLE_FMT_S16:
+            case AV_SAMPLE_FMT_S16P:
+                value = reinterpret_cast<int16_t*>(data)[offset]
+                    / static_cast<float>(INT16_MAX);
+                break;
+            case AV_SAMPLE_FMT_S32:
+            case AV_SAMPLE_FMT_S32P:
+                value = reinterpret_cast<int32_t*>(data)[offset]
+                    / static_cast<float>(INT32_MAX);
+                break;
+            case AV_SAMPLE_FMT_FLT:
+            case AV_SAMPLE_FMT_FLTP:
+                value = reinterpret_cast<float*>(data)[offset];
+                break;
+            case AV_SAMPLE_FMT_DBL:
+            case AV_SAMPLE_FMT_DBLP:
+                value = reinterpret_cast<double*>(data)[offset];
+                break;
+            default:
+                value = 0.0f;
+                break;
+            }
+            this->buffer[sample] = value;
         }
-        // Error during decoding or EOF, skip the packet.
+        av_frame_unref(this->frame);
+        return samples;
     }
 }
