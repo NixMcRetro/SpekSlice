@@ -31,7 +31,7 @@ def main():
         raise SystemExit("Usage: python3 test-export.py /absolute/path/to/src/spek")
     executable = Path(sys.argv[1]).resolve(strict=True)
     with tempfile.TemporaryDirectory(prefix="spekslice-export-app-") as directory:
-        root = Path(directory)
+        root = Path(directory).resolve(strict=True)
         env = dict(os.environ, HOME=str(root), XDG_CONFIG_HOME=str(root / "config"))
         source = root / "source.wav"
         second = root / "second.wav"
@@ -58,9 +58,9 @@ def main():
             if success:
                 check(completed.returncode == 0, f"new export succeeded: {output}")
             else:
-                check(completed.returncode > 0, f"{destination.name}: rejected with nonzero status: {output}")
+                check(completed.returncode > 0, f"{Path(destination).name}: rejected with nonzero status: {output}")
                 if diagnostic:
-                    check(diagnostic in output, f"{destination.name}: expected diagnostic")
+                    check(diagnostic in output, f"{Path(destination).name}: expected diagnostic")
             for path, original in originals.items():
                 check(path.read_bytes() == original, f"{path.name} unchanged")
 
@@ -79,6 +79,69 @@ def main():
         check(len(png) > 33 and png[12:16] == b"IHDR", "PNG has image header")
         run(result, False, "PNG output must be a new .png file")
         check(result.read_bytes() == png, "existing PNG unchanged")
+
+        # Exercise wx argv parsing, UTF-8 conversion, the decoder and PNG
+        # writer together. All paths and copies are inside the private tempdir.
+        deep = root
+        for i in range(5):
+            deep = deep / (f"level-{i}-" + "a" * 50)
+        deep.mkdir(parents=True)
+        path_cases = [
+            (root / "Café — 音楽 🎵.wav", root / "結果 🎵.png"),
+            (root / "Cafe\u0301 decomposed.wav", root / "décomposé.png"),
+            (root / "spaces [mix] & 100% 'take'.wav", root / "spaces [mix] & 100%.png"),
+            (root / "-leading-dash.wav", root / "-leading-dash.png"),
+            (root / "audio without extension", root / "extensionless.png"),
+            (deep / "long audio.wav", deep / "long spectrum.png"),
+        ]
+        check(len(os.fsencode(path_cases[-1][0])) > 255, "long input path exceeds 255 bytes")
+        for input_path, destination in path_cases:
+            input_path.write_bytes(originals[source])
+            originals[input_path] = originals[source]
+            # Relative paths with ./ preserve a leading dash as a filename
+            # instead of an option. All other paths are absolute.
+            if input_path.name.startswith("-"):
+                run("./" + destination.name, True, input_file="./" + input_path.name)
+            else:
+                run(destination, True, input_file=input_path)
+            data = destination.read_bytes()
+            check(data.startswith(b"\x89PNG\r\n\x1a\n") and data[12:16] == b"IHDR",
+                  f"{destination.name}: PNG header")
+            check(struct.unpack(">II", data[16:24]) == struct.unpack(">II", png[16:24]),
+                  f"{destination.name}: same spectrogram dimensions as reference")
+            run(destination, False, "PNG output must be a new .png file", input_path)
+            check(destination.read_bytes() == data, f"{destination.name}: collision preserved output")
+
+        alias = root / "audio alias.wav"
+        alias.symlink_to(source)
+        alias_before = alias.lstat()
+        alias_target = os.readlink(alias)
+        alias_output = root / "alias.png"
+        run(alias_output, True, input_file=alias)
+        check(alias_output.read_bytes().startswith(b"\x89PNG\r\n\x1a\n"), "symlink input exported")
+        check(alias.is_symlink() and os.readlink(alias) == alias_target
+              and alias.lstat().st_ino == alias_before.st_ino
+              and alias.lstat().st_dev == alias_before.st_dev
+              and alias.resolve(strict=True) == source.resolve(strict=True),
+              "input symlink preserved")
+
+        missing = root / "missing 音楽.wav"
+        broken_input = root / "broken input.wav"
+        broken_input.symlink_to(missing)
+        input_directory = root / "folder.wav"
+        input_directory.mkdir()
+        for i, bad_input in enumerate((missing, broken_input, input_directory)):
+            destination = root / f"bad-input-{i}.png"
+            run(destination, False, input_file=bad_input)
+            check(not destination.exists(), "missing or non-file input creates no PNG")
+        check(not missing.exists(), "missing input not created")
+        check(broken_input.is_symlink() and not broken_input.exists(), "broken input symlink preserved")
+        check(input_directory.is_dir() and not list(input_directory.iterdir()), "input directory unchanged")
+
+        recovery = root / "recovery.png"
+        run(recovery, True, input_file=source)
+        check(recovery.read_bytes().startswith(b"\x89PNG\r\n\x1a\n"), "valid CLI export after failed inputs")
+        print("APPLICATION PATH REGRESSIONS: PASS", flush=True)
     print("APPLICATION EXPORT SAFETY: PASS", flush=True)
 
 
