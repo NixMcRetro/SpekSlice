@@ -40,7 +40,9 @@ private:
     void render(wxDC& dc);
 
     static void pipeline_cb(int bands, int sample, float *values, void *cb_data);
-    void start();
+    void start(bool retain_resize_preview = false);
+    void restart_after_resize();
+    void clear_resize_preview();
     void stop();
     void fail_analysis(const wxString& message);
 
@@ -64,6 +66,10 @@ private:
     std::unique_ptr<FFT> fft;
     spek_pipeline *pipeline;
     wxTimer completion_timer;
+    wxTimer resize_timer;
+    bool resize_pending = false;
+    wxImage resize_preview;
+    wxString resize_preview_warning;
     int received_columns = 0;
     bool terminal_seen = false;
     int completion_wait_ticks = 0;
