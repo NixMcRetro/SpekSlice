@@ -1,4 +1,10 @@
 #include <map>
+#include <initializer_list>
+
+extern "C" {
+#include <libavformat/avformat.h>
+#include <libavutil/samplefmt.h>
+}
 
 #include <libavcodec/version.h>
 #include <libavformat/version.h>
@@ -57,6 +63,77 @@ static void test_read(AudioFile *file, int samples)
         test("power", 0.0, power);
     } else {
         test("error", -1, len);
+    }
+}
+
+// The fixtures contain 96 samples per channel at 48 kHz. A frequency of
+// zero denotes silence; all other frequencies are expressed in kHz.
+static void test_channels(const std::string& name, AVSampleFormat format,
+    std::initializer_list<int> frequencies)
+{
+    const std::string path = SAMPLES_DIR "/" + name;
+
+    // Confirm the fixture's sample format rather than assuming that a file
+    // extension identifies a packed or planar decoder output.
+    AVFormatContext *context = nullptr;
+    int actual_format = AV_SAMPLE_FMT_NONE;
+    if (avformat_open_input(&context, path.c_str(), nullptr, nullptr) == 0) {
+        if (avformat_find_stream_info(context, nullptr) >= 0) {
+            for (unsigned int i = 0; i < context->nb_streams; ++i) {
+                const auto *parameters = context->streams[i]->codecpar;
+                if (parameters->codec_type == AVMEDIA_TYPE_AUDIO) {
+                    actual_format = parameters->format;
+                    break;
+                }
+            }
+        }
+        avformat_close_input(&context);
+    }
+    test("fixture sample format", static_cast<int>(format), actual_format);
+
+    Audio audio;
+    int channel = 0;
+    for (int frequency : frequencies) {
+        const int selected = channel++;
+        run(name + " channel " + std::to_string(selected), [&] () {
+            auto file = audio.open(path, 0);
+            test("open", AudioError::OK, file->get_error());
+            if (!!file->get_error()) {
+                return;
+            }
+            test("channels", static_cast<int>(frequencies.size()), file->get_channels());
+            test("sample rate", 48000, file->get_sample_rate());
+            if (file->get_channels() != static_cast<int>(frequencies.size())) {
+                return;
+            }
+            file->start(selected, 1024);
+
+            constexpr int count = 96;
+            constexpr double pi = 3.14159265358979323846;
+            int total = 0;
+            int len = 0;
+            bool matches = true;
+            while ((len = file->read()) > 0) {
+                if (len > count - total) {
+                    matches = false;
+                    total += len;
+                    break;
+                }
+                for (int i = 0; i < len; ++i) {
+                    const double expected = std::round(12000.0 * std::sin(
+                        2.0 * pi * frequency * ((total + i) % 48) / 48.0
+                    )) / 32767.0;
+                    const double actual = file->get_buffer()[i];
+                    if (!std::isfinite(actual) || std::abs(actual - expected) > 1e-5) {
+                        matches = false;
+                    }
+                }
+                total += len;
+            }
+            test("decoded samples", count, total);
+            test("EOF", 0, len);
+            test("selected channel waveform", true, matches && total == count);
+        });
     }
 }
 
@@ -121,6 +198,13 @@ void test_audio()
         {"2ch-44100Hz-v2.wma",
             {AudioError::OK, "Windows Media Audio 2", 128000, 44100, 0, 2, 0.138, 4 * 1024}},
     };
+
+    run("packed mono", [] () { test_channels("channel-mono.wav", AV_SAMPLE_FMT_S16, {1}); });
+    run("packed stereo", [] () { test_channels("channel-stereo.wav", AV_SAMPLE_FMT_S16, {1, 7}); });
+    run("packed left silence", [] () { test_channels("channel-left-silent.wav", AV_SAMPLE_FMT_S16, {0, 7}); });
+    run("packed right silence", [] () { test_channels("channel-right-silent.wav", AV_SAMPLE_FMT_S16, {1, 0}); });
+    run("packed four channels", [] () { test_channels("channel-four.wav", AV_SAMPLE_FMT_S16, {1, 3, 5, 7}); });
+    run("planar stereo", [] () { test_channels("channel-stereo.m4a", AV_SAMPLE_FMT_S16P, {1, 7}); });
 
     Audio audio;
     for (const auto& item : files) {
