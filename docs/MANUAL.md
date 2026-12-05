@@ -1,21 +1,23 @@
-# SPEK-X(1) User's Guide | Version 0.9.4
+# 🎧 SpekSlice User Guide
 
-## NAME
+This guide covers the current development build. The executable is still named `spek` and displays inherited Spek-X branding. There is no SpekSlice binary release yet.
 
-Spek-X - Acoustic Spectrum Analyser
+## Name
 
-## SYNOPSIS
+SpekSlice - Acoustic Spectrum Analyser
+
+## Synopsis
 
 `spek` [*OPTION* *...*] \[*FILE*] \[*PNG*] \[*WIDTH*] \[*HEIGHT*]
 
-## DESCRIPTION
+## Description
 
-*Spek-X* generates a spectrogram for the input audio file.
+SpekSlice generates a spectrogram for the input audio file.
 
-## ARGUMENTS
+## Arguments
 
 `FILE`
-:   Audio file to be analyzed.
+:   Audio file to be analysed.
 
 `PNG`
 :   Write spectrogram to a **new** `.png` file, then exit. Existing files are never replaced, including existing PNG images, links, and audio files. A failed write may leave a partial newly created file.
@@ -26,7 +28,7 @@ Spek-X - Acoustic Spectrum Analyser
 `HEIGHT`
 :   Initial height of the spectrum in pixels.
 
-## OPTIONS
+## Options
 
 `-h`, `--help`
 :   Output the help message then quit.
@@ -34,7 +36,7 @@ Spek-X - Acoustic Spectrum Analyser
 `-V`, `--version`
 :   Output version information then quit.
 
-## KEYBINDINGS
+## Keyboard Shortcuts
 
 ### Notes
 
@@ -46,13 +48,13 @@ On macOS use the Command key instead of Ctrl.
 :   Open a new file.
 
 `Ctrl-S`
-:   Save the spectrogram as an image file.
+:   Save the spectrogram as a new PNG image. Existing files are not replaced.
 
 `Ctrl-E`
 :   Show the preferences dialog.
 
 `F1`
-:   Open online manual in the browser.
+:   Open the inherited upstream online manual in the browser. This link will be updated during packaging and branding work.
 
 `Shift-F1`
 :   Show the about dialog.
@@ -80,16 +82,16 @@ On macOS use the Command key instead of Ctrl.
 `w`, `W`
 :   Change the DFT window size.
 
-## FILES
+## Files
 
 *~/.config/spek/preferences*
-:   The configuration file for *Spek-X*, stored in a simple INI format.
+:   The inherited configuration file for the development build, stored in a simple INI format.
 
-## AUTHORS
+## Authors
 
 Alexander Kojevnikov <alexander@kojevnikov.com>. Other contributors are listed
-in the LICENCE.md file distributed with the source code.
+in [LICENCE.md](../LICENCE.md) and [CREDITS.md](../CREDITS.md).
 
-## DISTRIBUTION
+## Distribution
 
-The latest version of *Spek-X* may be downloaded from <https://github.com/MikeWang000000/spek-X>.
+SpekSlice source is available from [GitHub](https://github.com/NixMcRetro/SpekSlice). See the [build guide](BUILD.md) for current instructions.

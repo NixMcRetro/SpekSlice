@@ -1,5 +1,7 @@
 ## 构建 Windows 版本的 Spek
 
+> 历史构建指南：Windows 版本尚未在 SpekSlice 中验证。当前开发构建请参阅 [BUILD.md](../../docs/BUILD.md)。
+
 [[英文 English]](./README.md)
 
 现在，您可以通过 MSYS2 在 Windows 上直接构建 Spek 可执行程序，无需交叉编译。

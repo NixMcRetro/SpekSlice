@@ -1,4 +1,4 @@
-.TH SPEK-X 1 "2023\-01\-26" "User\[aq]s Guide" "Version 0.9.1"
+.TH SPEK 1 "2026\\-12\\-05" "User\\[aq]s Guide" "SpekSlice development"
 .SH NAME
 .PP
 Spek-X \- Acoustic Spectrum Analyser
@@ -7,14 +7,17 @@ Spek-X \- Acoustic Spectrum Analyser
 \f[C]spek\f[] [\f[I]OPTION\f[] \f[I]\&...\f[]] [\f[I]FILE\f[]] [\f[I]PNG\f[]] [\f[I]WIDTH\f[]] [\f[I]HEIGHT\f[]]
 .SH DESCRIPTION
 .PP
-\f[I]Spek-X\f[] generates a spectrogram for the input audio file.
+SpekSlice generates a spectrogram for the input audio file.
+The development executable retains the inherited Spek-X branding.
 .SH ARGUMENTS
 .TP
 \f[I]FILE\f[]
-Audio file to be analyzed.
+Audio file to be analysed.
 .TP
 \f[I]PNG\f[]
-Write spectrogram to this PNG file then exit.
+Write spectrogram to a new .png file, then exit.
+Existing files, including links, audio files, and PNG images, are never replaced.
+A failed write may leave a partial newly created file.
 .TP
 \f[I]WIDTH\f[]
 Initial width of the spectrum in pixels.
@@ -44,7 +47,7 @@ Open a new file.
 .RE
 .TP
 .B \f[C]Ctrl\-S\f[]
-Save the spectrogram as an image file.
+Save the spectrogram as a new PNG image. Existing files are not replaced.
 .RS
 .RE
 .TP
@@ -54,7 +57,7 @@ Show the preferences dialog.
 .RE
 .TP
 .B \f[C]F1\f[]
-Open online manual in the browser.
+Open the inherited upstream online manual in the browser.
 .RS
 .RE
 .TP

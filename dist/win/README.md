@@ -1,5 +1,7 @@
 ## Build Spek for Windows
 
+> **Inherited packaging instructions, not a verified SpekSlice build.** Windows compatibility has not yet been validated. See the [current build guide](../../docs/BUILD.md).
+
 [[简体中文 Simplified Chinese]](./README-zh_CN.md)
 
 You can now build the Spek executable directly under MSYS2 on Windows without cross-compiling.

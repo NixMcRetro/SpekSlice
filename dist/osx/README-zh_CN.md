@@ -1,5 +1,7 @@
 ## 构建 macOS 版本的 Spek
 
+> 历史构建指南：以下打包步骤尚未在 SpekSlice 中验证。当前开发构建请参阅 [BUILD.md](../../docs/BUILD.md)。
+
 [[英文 English]](./README.md)
 
 构建步骤：
