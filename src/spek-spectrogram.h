@@ -71,6 +71,8 @@ private:
     wxImage palette_image;
     wxImage image;
     bool analysis_failed = false;
+    bool analysis_complete = false;
+    wxString duration_warning;
     int prev_width;
     int fft_bits;
     int urange;

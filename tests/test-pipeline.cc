@@ -192,7 +192,7 @@ static void check_event_ownership()
 class SyntheticAudio : public AudioFile
 {
 public:
-    SyntheticAudio(int count, int chunk) : chunk(chunk)
+    SyntheticAudio(int count, int chunk, int reported = -1) : chunk(chunk), reported(reported < 0 ? count : reported)
     {
         for (int i = 0; i < count; ++i) {
             const double phase = 2.0 * 3.14159265358979323846 * i / 16;
@@ -214,14 +214,14 @@ public:
     int get_bits_per_sample() const override { return 32; }
     int get_streams() const override { return 1; }
     int get_channels() const override { return 1; }
-    double get_duration() const override { return values.size() / 48000.0; }
+    double get_duration() const override { return reported / 48000.0; }
     const float *get_buffer() const override { return values.data() + begin; }
-    int64_t get_frames_per_interval() const override { return values.size() / columns; }
-    int64_t get_error_per_interval() const override { return values.size() % columns; }
+    int64_t get_frames_per_interval() const override { return reported / columns; }
+    int64_t get_error_per_interval() const override { return reported % columns; }
     int64_t get_error_base() const override { return columns; }
     std::vector<float> values;
 private:
-    int chunk, columns = 1, begin = 0, pos = 0;
+    int chunk, reported, columns = 1, begin = 0, pos = 0;
 };
 
 struct SliceResults
@@ -403,6 +403,61 @@ static void check_decoder_interruption()
     }
 }
 
+static void check_duration_mismatch()
+{
+    FFT fft;
+    int case_number = 0;
+    for (const auto& shape : std::vector<std::vector<int>>{
+        {96, 96, 16, 16}, {50, 96, 16, 9}, {1, 96, 16, 1},
+        {120, 96, 16, 16}, {0, 96, 16, 0}, {96, 96, 16, 16}}) {
+        const int count = shape[0], reported = shape[1], width = shape[2];
+        const int columns = shape[3];
+        const bool silent = ++case_number == 6;
+        auto source = std::unique_ptr<SyntheticAudio>(new SyntheticAudio(count, 13, reported));
+        if (silent) std::fill(source->values.begin(), source->values.end(), 0.0f);
+        const auto values = source->values;
+        SliceResults observed;
+        const std::string label = "duration case " + std::to_string(case_number);
+        auto *p = spek_pipeline_open(std::move(source), fft.create(4),
+            0, 0, WINDOW_HANN, width, slice_callback, &observed);
+        SpekAnalysisResult result;
+        test(label + " open", AudioError::OK, spek_pipeline_error(p));
+        test(label + " result unavailable before start", false, spek_pipeline_result(p, result));
+        spek_pipeline_start(p);
+        bool complete;
+        {
+            std::unique_lock<std::mutex> lock(observed.mutex);
+            complete = observed.cv.wait_for(lock, std::chrono::seconds(3),
+                [&] { return observed.terminals > 0; });
+        }
+        test(label + " completed", true, complete);
+        test(label + " status", count ? AudioError::OK : AudioError::NO_DECODED_AUDIO, spek_pipeline_error(p));
+        const bool ready = spek_pipeline_result(p, result);
+        test(label + " result ready", count > 0, ready);
+        spek_pipeline_close(p);
+        test(label + " callback order", true, observed.ordered && observed.terminals == 1);
+        test(label + " actual column count", columns, static_cast<int>(observed.columns.size()));
+        if (count) {
+            test(label + " expected frames", int64_t(reported), result.expected_frames);
+            test(label + " decoded frames", int64_t(count), result.decoded_frames);
+            test(label + " completed columns", columns, result.completed_columns);
+            bool accurate = ready && static_cast<int>(observed.columns.size()) == columns;
+            // All tested intervals are shorter than one FFT. The final partial
+            // column must end at the actual EOF, without adding future samples.
+            for (int col = 0; accurate && col < columns; ++col) {
+                const int end = std::min(count, (col + 1) * reported / width);
+                for (int bin = 0; bin < 9; ++bin) {
+                    double expected = reference_bin(values, end, bin);
+                    double actual = observed.columns[col][bin];
+                    accurate = accurate && (std::isinf(expected) ? actual == expected :
+                        std::isfinite(actual) && std::abs(expected - actual) < 0.02);
+                }
+            }
+            test(label + " spectral data, not invented silence", true, accurate);
+        }
+    }
+}
+
 void test_pipeline()
 {
     run("pipeline allocation failures and recovery", check_pipeline_allocations);
@@ -410,4 +465,5 @@ void test_pipeline()
     run("owned sample event and generation", check_event_ownership);
     run("independent spectral slice reference", check_slice_scheduling);
     run("decoder interruption and terminal failures", check_decoder_interruption);
+    run("decoded duration and partial final column", check_duration_mismatch);
 }

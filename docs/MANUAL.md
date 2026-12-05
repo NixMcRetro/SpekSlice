@@ -95,3 +95,7 @@ in [LICENCE.md](../LICENCE.md) and [CREDITS.md](../CREDITS.md).
 ## Distribution
 
 SpekSlice source is available from [GitHub](https://github.com/NixMcRetro/SpekSlice). See the [build guide](BUILD.md) for current instructions.
+
+## Analysis Completion and Duration Estimates
+
+Wait for analysis to finish before saving a new PNG. When the container duration differs from the decoded sample count, the displayed duration remains the original estimate and a warning records the decoded duration. A shorter recording may leave grey unanalysed columns; these are not measured silence. A final partially filled interval uses its available audio. Audio beyond the estimated axis is not plotted. A mismatch alone does not imply corruption. Automatic export includes the warning and reports it on standard error; an empty or failed decode is rejected.
