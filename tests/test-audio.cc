@@ -1,5 +1,7 @@
 #include <map>
 #include <initializer_list>
+#include <utility>
+#include <vector>
 
 extern "C" {
 #include <libavformat/avformat.h>
@@ -10,6 +12,7 @@ extern "C" {
 #include <libavformat/version.h>
 
 #include "spek-audio.h"
+#include "spek-audio-packet-pump.h"
 
 #include "test.h"
 
@@ -278,6 +281,69 @@ static void test_malformed_inputs()
     }
 }
 
+// Script the documented FFmpeg return values. Exercise the same pump
+// used by AudioFileImpl without needing a codec to misbehave on demand.
+static void check_packet_pump(const std::string& name,
+    std::initializer_list<std::pair<char, int>> script,
+    std::initializer_list<int> expected)
+{
+    const std::vector<std::pair<char, int>> steps(script);
+    size_t pos = 0;
+    bool order = true;
+    auto call = [&] (char op) {
+        if (pos >= steps.size() || steps[pos].first != op) {
+            order = false;
+            return AVERROR(EINVAL);
+        }
+        return steps[pos++].second;
+    };
+    AudioPacketPump pump;
+    bool results = true;
+    for (const int value : expected) {
+        const int actual = pump.next(
+            [&] () { return call('r'); },
+            [&] () { return call('p'); },
+            [&] (bool drain) { return call(drain ? 'f' : 's'); },
+            [&] () { call('u'); }
+        );
+        results = results && actual == value;
+    }
+    test(name + " results", true, results);
+    test(name + " operation order", true, order);
+    test(name + " consumed script", steps.size(), pos);
+}
+
+static void test_packet_pump()
+{
+    const int again = AVERROR(EAGAIN);
+    const int eof = AVERROR_EOF;
+    const int io = AVERROR(EIO);
+    const int invalid = AVERROR_INVALIDDATA;
+    check_packet_pump("multiple and delayed frames",
+        {{'r', again}, {'p', 0}, {'s', 0}, {'u', 0}, {'r', 0}, {'r', 0},
+         {'r', again}, {'p', eof}, {'f', 0}, {'r', 0}, {'r', eof}},
+        {1, 1, 1, 0, 0});
+    check_packet_pump("rejected corrupt packet then valid packet",
+        {{'r', again}, {'p', 0}, {'s', invalid}, {'u', 0},
+         {'r', again}, {'p', 0}, {'s', 0}, {'u', 0}, {'r', 0},
+         {'r', again}, {'p', eof}, {'f', 0}, {'r', eof}},
+        {1, 0, 0});
+    check_packet_pump("demux read error",
+        {{'r', again}, {'p', io}}, {-1, -1});
+    check_packet_pump("fatal send error",
+        {{'r', again}, {'p', 0}, {'s', AVERROR(ENOMEM)}, {'u', 0}}, {-1, -1});
+    check_packet_pump("contradictory send EAGAIN",
+        {{'r', again}, {'p', 0}, {'s', again}, {'u', 0}}, {-1, -1});
+    check_packet_pump("receive error",
+        {{'r', invalid}}, {-1, -1});
+    check_packet_pump("flush error",
+        {{'r', again}, {'p', eof}, {'f', io}}, {-1, -1});
+    check_packet_pump("unexpected EAGAIN during drain",
+        {{'r', again}, {'p', eof}, {'f', 0}, {'r', again}}, {-1, -1});
+    check_packet_pump("already drained",
+        {{'r', again}, {'p', eof}, {'f', eof}}, {0, 0});
+}
+
 void test_audio()
 {
 #if LIBAVFORMAT_VERSION_MAJOR >= 62
@@ -351,6 +417,7 @@ void test_audio()
 
     run("invalid decoder start and recovery", test_invalid_start);
     run("malformed and truncated inputs", test_malformed_inputs);
+    run("decoder packet state", test_packet_pump);
 
     Audio audio;
     for (const auto& item : files) {

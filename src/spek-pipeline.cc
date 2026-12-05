@@ -271,6 +271,9 @@ std::string spek_pipeline_desc(const struct spek_pipeline *pipeline)
     case AudioError::INVALID_ANALYSIS_SIZE:
         error = _("Invalid analysis size");
         break;
+    case AudioError::DECODER_READ_ERROR:
+        error = _("Cannot decode audio");
+        break;
     case AudioError::OK:
         break;
     }

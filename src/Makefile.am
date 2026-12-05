@@ -3,6 +3,7 @@ noinst_LIBRARIES = libspek.a
 libspek_a_SOURCES = \
 	spek-audio.cc \
 	spek-audio.h \
+	spek-audio-packet-pump.h \
 	spek-fft.cc \
 	spek-fft.h \
 	spek-palette.cc \
