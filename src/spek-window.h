@@ -25,6 +25,7 @@ private:
     wxString path;
     wxString pngpath;
     wxString cur_dir;
+    wxString save_dir;
     wxString description;
 
     DECLARE_EVENT_TABLE()

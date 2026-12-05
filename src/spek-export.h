@@ -12,7 +12,7 @@
 inline bool spek_new_png_path(const wxString& path)
 {
     return wxFileName(path).GetExt().CmpNoCase("png") == 0 &&
-        !wxFileName::Exists(path, wxFILE_EXISTS_ANY);
+        !wxFileName::Exists(path, wxFILE_EXISTS_ANY | wxFILE_EXISTS_NO_FOLLOW);
 }
 
 // Suggest a visibly distinct export name while preserving the source format.
@@ -28,13 +28,23 @@ inline wxString spek_png_stem(const wxString& source, const wxString& fallback)
 
 inline wxString spek_suggest_png_name(const wxString& directory, const wxString& stem)
 {
-    for (int number = 1; number <= 10000; ++number) {
+    for (int number = 0; number < 10000; ++number) {
         wxString name = stem;
-        if (number > 1) name += wxString::Format("-%d", number);
+        if (number > 0) name += wxString::Format(" (%d)", number);
         name += ".png";
         if (spek_new_png_path(wxFileName(directory, name).GetFullPath())) return name;
     }
     return wxEmptyString;
+}
+
+// Resolve a GUI-selected destination without changing the strict CLI policy.
+inline wxString spek_unused_png_path(const wxString& requested)
+{
+    const wxFileName file(requested);
+    if (file.GetExt().CmpNoCase("png") != 0) return wxEmptyString;
+    if (spek_new_png_path(requested)) return requested;
+    const wxString name = spek_suggest_png_name(file.GetPath(), file.GetName());
+    return name.IsEmpty() ? wxString() : wxFileName(file.GetPath(), name).GetFullPath();
 }
 
 inline bool spek_write_new_png(const wxString& path, const wxImage& image)

@@ -46,10 +46,28 @@ static void check_export()
             spek_png_stem("track", "Untitled").ToStdString());
         test("empty source fallback", std::string("Untitled"),
             spek_png_stem(wxEmptyString, "Untitled").ToStdString());
-        test("first unused suggestion", std::string("other-2.png"),
+        test("first unused suggestion", std::string("other (1).png"),
             spek_suggest_png_name(temp, "other").ToStdString());
         test("non-conflicting suggestion", std::string("source-wav.png"),
             spek_suggest_png_name(temp, "source-wav").ToStdString());
+        test("selected existing name gets numbered sibling", (root + "other (1).png").ToStdString(),
+            spek_unused_png_path(other).ToStdString());
+        test("selected fresh uppercase PNG preserved", fresh.ToStdString(),
+            spek_unused_png_path(fresh).ToStdString());
+        test("selected non-PNG rejected", true, spek_unused_png_path(audio).IsEmpty());
+        const wxString numbered = root + "other (1).png";
+        test("numbered PNG created exclusively", true, spek_write_new_png(numbered, image));
+        test("next unused suggestion", std::string("other (2).png"),
+            spek_suggest_png_name(temp, "other").ToStdString());
+        test("selected collision advances past numbered PNG", (root + "other (2).png").ToStdString(),
+            spek_unused_png_path(other).ToStdString());
+        test("numbered PNG keeps existing audio bytes", original, read_bytes(other));
+        test("numbered test PNG removed", true, wxRemoveFile(numbered));
+        const wxString occupied = root + "occupied.png";
+        test("occupied directory created", true, wxFileName::Mkdir(occupied));
+        test("directory collision skipped", (root + "occupied (1).png").ToStdString(),
+            spek_unused_png_path(occupied).ToStdString());
+        test("occupied directory removed", true, wxFileName::Rmdir(occupied));
         test("preflight rejects existing destination", false, spek_new_png_path(other));
         test("preflight rejects audio suffix", false, spek_new_png_path(root + "new.wav"));
         test("preflight accepts new PNG", true, spek_new_png_path(fresh));
@@ -77,6 +95,12 @@ static void check_export()
         test("hard link rejected", false, spek_write_new_png(hard, image));
         test("symbolic link rejected", false, spek_write_new_png(sym, image));
         test("dangling link rejected", false, spek_write_new_png(dangling, image));
+        test("dangling link reserved in GUI suggestion", (root + "dangling (1).png").ToStdString(),
+            spek_unused_png_path(dangling).ToStdString());
+        test("hard link reserved in GUI suggestion", (root + "hard (1).png").ToStdString(),
+            spek_unused_png_path(hard).ToStdString());
+        test("symbolic link reserved in GUI suggestion", (root + "sym (1).png").ToStdString(),
+            spek_unused_png_path(sym).ToStdString());
         test("alias target bytes unchanged", original, read_bytes(audio));
         test("dangling target not created", false, wxFileName::Exists(root + "absent"));
         unlink(hard.fn_str());

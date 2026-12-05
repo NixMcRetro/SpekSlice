@@ -50,7 +50,7 @@ On macOS, shortcut hints use the native modifier symbols: ⌘ (Command), ⇧ (Sh
 :   Open a new file.
 
 `Ctrl-S`
-:   Save the spectrogram as a new PNG image. Existing files are not replaced. The suggested filename retains the source extension with a hyphen (for example, `track-flac.png`). Existing suggestions receive a numbered suffix. If the native save dialog offers to replace a file, SpekSlice still refuses the existing destination and offers a new filename.
+:   Save the spectrogram as a new PNG image. Existing files are not replaced. The suggested filename retains the source extension with a hyphen (for example, `track-flac.png`). The first save defaults to Downloads (Desktop or home if unavailable), independently of the Open dialog. Subsequent saves remember the selected folder for the current session. Existing suggestions receive a suffix such as `track-flac (1).png`, then `(2)`, and so on. If the native save dialog offers to replace a file, confirming saves to an unused numbered sibling instead. The final filename appears in the status row. A concurrent collision or failed write is reported, never overwritten. Interactive windows have a 640 × 480 logical-pixel minimum; explicit command-line dimensions are unchanged.
 
 `Ctrl-E`
 :   Show the preferences dialog.
