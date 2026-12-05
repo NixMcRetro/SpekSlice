@@ -2,6 +2,8 @@
 #include "spek-window-function.h"
 
 #include <algorithm>
+#include <cstdint>
+#include <limits>
 #include <vector>
 
 #include "test.h"
@@ -25,7 +27,7 @@ static void test_const()
         plan->execute();
         bool silence = true;
         for (int i = 0; i < plan->get_output_size(); ++i) {
-            if (plan->get_output(i) > -1e12f) {
+            if (!(plan->get_output(i) <= -1e12f)) {
                 silence = false;
                 break;
             }
@@ -40,7 +42,7 @@ static void test_const()
         test("dc component", 0.0f, plan->get_output(0));
         silence = true;
         for (int i = 1; i < plan->get_output_size(); ++i) {
-            if (plan->get_output(i) > -1e12f) {
+            if (!(plan->get_output(i) <= -1e12f)) {
                 silence = false;
                 break;
             }
@@ -60,13 +62,17 @@ static void test_sine()
                 plan->set_input(i, sin(k * i * 2.0 * M_PI / n));
             }
             plan->execute();
-            test("sine", -602, static_cast<int>(plan->get_output(k) * 100));
+            const float peak = plan->get_output(k);
+            // Preserve the inherited truncation-based -6.02 dB check without
+            // converting NaN, infinity or an out-of-range float to int.
+            test("sine", true, std::isfinite(peak) &&
+                peak * 100 <= -602.0f && peak * 100 > -603.0f);
             bool silence = true;
             for (int i = 0; i < plan->get_output_size(); ++i) {
                 if (i == k) {
                     continue;
                 }
-                if (plan->get_output(i) > -150.0f) {
+                if (!(plan->get_output(i) <= -150.0f)) {
                     silence = false;
                     break;
                 }
@@ -157,10 +163,155 @@ static void test_windows()
     }
 }
 
+// Direct O(N^2) DFT of the actual float input, independent of FFmpeg's
+// transform and packed output representation. Compare the one-sided spectrum
+// using the existing magnitude/N convention (no doubling of interior bins).
+static void check_dft(FFTPlan& plan, const std::vector<float>& input,
+    const std::string& label)
+{
+    constexpr double pi = 3.14159265358979323846;
+    constexpr double amplitude_tolerance = 1e-7;
+    constexpr double db_tolerance = 0.01;
+    constexpr double db_reference_floor = 1e-4;
+    const int n = plan.get_input_size();
+    double time_energy = 0.0;
+    for (int i = 0; i < n; ++i) {
+        plan.set_input(i, input[i]);
+        time_energy += static_cast<double>(input[i]) * input[i] / n;
+    }
+    plan.execute();
+    bool amplitude_ok = true;
+    bool db_ok = true;
+    double frequency_energy = 0.0;
+    double max_error = 0.0;
+    double max_db_error = 0.0;
+    for (int k = 0; k <= n / 2; ++k) {
+        double re = 0.0;
+        double im = 0.0;
+        for (int i = 0; i < n; ++i) {
+            // Reduce the phase before evaluating trig functions.
+            const double phase = 2.0 * pi * ((k * i) % n) / n;
+            re += input[i] * std::cos(phase);
+            im -= input[i] * std::sin(phase);
+        }
+        const double expected = std::hypot(re, im) / n;
+        const double db = plan.get_output(k);
+        const bool valid = std::isfinite(db) ||
+            db == -std::numeric_limits<double>::infinity();
+        const double actual = valid ? std::pow(10.0, db / 20.0) :
+            std::numeric_limits<double>::infinity();
+        const double error = std::abs(expected - actual);
+        amplitude_ok = amplitude_ok && valid && error <= amplitude_tolerance;
+        max_error = std::max(max_error, error);
+        if (expected >= db_reference_floor) {
+            const double db_error = std::abs(db - 20.0 * std::log10(expected));
+            db_ok = db_ok && std::isfinite(db) && db_error <= db_tolerance;
+            max_db_error = std::max(max_db_error, db_error);
+        }
+        // Parseval: account for the negative-frequency partners of interior bins.
+        frequency_energy += (k == 0 || k == n / 2 ? 1.0 : 2.0) * actual * actual;
+    }
+    if (!amplitude_ok || !db_ok) {
+        std::cerr << label << ": max amplitude error " << max_error
+                  << ", max dB error " << max_db_error << std::endl;
+    }
+    test(label + " all-bin magnitude", true, amplitude_ok);
+    test(label + " significant-bin dB", true, db_ok);
+    test(label + " Parseval energy", true,
+        std::isfinite(frequency_energy) &&
+        std::abs(frequency_energy - time_energy) <= 1e-7);
+}
+
+static void test_dft_reference()
+{
+    constexpr double pi = 3.14159265358979323846;
+    FFT fft;
+    // Bound the quadratic reference cost; existing tests still cover N=32768.
+    for (int nbits = FFT_BITS_MIN; nbits <= 10; ++nbits) {
+        auto plan = fft.create(nbits);
+        const int n = plan->get_input_size();
+        const std::string prefix = "DFT N=" + std::to_string(n) + " ";
+        std::vector<float> input(n, 0.0f);
+        input[0] = 0.75f;
+        check_dft(*plan, input, prefix + "impulse");
+        input[0] = 0.0f;
+        input[n / 3] = -0.75f;
+        check_dft(*plan, input, prefix + "shifted impulse");
+
+        for (int i = 0; i < n; ++i) {
+            const double phase = 2.0 * pi * i / n;
+            input[i] = static_cast<float>(0.0625 + 0.125 * std::cos(phase)
+                + 0.25 * std::sin(3.0 * phase) + (i % 2 ? -0.0625 : 0.0625));
+        }
+        check_dft(*plan, input, prefix + "mixed DC, tones and Nyquist");
+        for (int i = 0; i < n; ++i) {
+            input[i] = static_cast<float>(0.5 * std::sin(2.0 * pi * 2.375 * i / n));
+        }
+        check_dft(*plan, input, prefix + "off-bin tone");
+
+        // Fixed unsigned LCG: deterministic across platforms.
+        uint32_t state = 0x12345678u;
+        for (int i = 0; i < n; ++i) {
+            state = 1664525u * state + 1013904223u;
+            input[i] = static_cast<float>((static_cast<int>(state >> 16) - 32768) / 65536.0);
+        }
+        check_dft(*plan, input, prefix + "irregular input");
+        std::fill(input.begin(), input.end(), 0.0f);
+        check_dft(*plan, input, prefix + "silence after signal");
+        input[0] = 0.75f;
+        check_dft(*plan, input, prefix + "repeated impulse");
+    }
+}
+
+static void test_fft_reuse()
+{
+    FFT fft;
+    // Analytic references cover all inherited FFT sizes, not only small DFTs.
+    for (int nbits = FFT_BITS_MIN; nbits <= FFT_BITS_MAX; ++nbits) {
+        auto plan = fft.create(nbits);
+        const int n = plan->get_input_size();
+        const std::string label = "reuse N=" + std::to_string(n);
+        for (int i = 0; i < n; ++i) {
+            plan->set_input(i, i == n / 3 ? 0.5f : 0.0f);
+        }
+        plan->execute();
+        const double expected = 20.0 * std::log10(0.5 / n);
+        std::vector<float> first(plan->get_output_size());
+        bool flat = true;
+        for (int k = 0; k < plan->get_output_size(); ++k) {
+            first[k] = plan->get_output(k);
+            flat = flat && std::isfinite(first[k]) && std::abs(first[k] - expected) <= 1e-4;
+        }
+        test(label + " flat impulse magnitude", true, flat);
+        for (int i = 0; i < n; ++i) {
+            plan->set_input(i, 0.0f);
+        }
+        plan->execute();
+        bool silent = true;
+        for (int k = 0; k < plan->get_output_size(); ++k) {
+            silent = silent && plan->get_output(k) == -std::numeric_limits<float>::infinity();
+        }
+        test(label + " exact negative-infinity silence", true, silent);
+        for (int i = 0; i < n; ++i) {
+            plan->set_input(i, i == n / 3 ? 0.5f : 0.0f);
+        }
+        plan->execute();
+        bool repeated = true;
+        for (int k = 0; k < plan->get_output_size(); ++k) {
+            const double actual = plan->get_output(k);
+            repeated = repeated && std::isfinite(actual) &&
+                std::abs(actual - first[k]) <= 1e-5;
+        }
+        test(label + " repeat after silence", true, repeated);
+    }
+}
+
 void test_fft()
 {
     run("fft const", test_const);
     run("fft sine", test_sine);
     run("fft nyquist", test_nyquist);
     run("window coefficients", test_windows);
+    run("direct DFT reference", test_dft_reference);
+    run("FFT plan reuse", test_fft_reuse);
 }
