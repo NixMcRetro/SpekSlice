@@ -66,6 +66,13 @@ bool Spek::OnInit()
             wxCMD_LINE_VAL_NONE,
             wxCMD_LINE_PARAM_OPTIONAL,
         }, {
+            wxCMD_LINE_SWITCH,
+            NULL,
+            "gridlines",
+            "Include frequency gridlines in automatic PNG exports",
+            wxCMD_LINE_VAL_NONE,
+            0,
+        }, {
             wxCMD_LINE_PARAM,
             NULL,
             NULL,
@@ -147,7 +154,10 @@ bool Spek::OnInit()
         }
     }
 
-    this->window = new SpekWindow(width, height, this->path, this->pngpath);
+    // Automated exports are reproducible, independent of the GUI preference.
+    const bool gridlines = parser.Found("gridlines") ||
+        (this->pngpath.IsEmpty() && prefs.get_frequency_gridlines());
+    this->window = new SpekWindow(width, height, this->path, this->pngpath, gridlines);
 #ifdef OS_OSX
     this->window->Bind(wxEVT_DESTROY, [this](wxWindowDestroyEvent& event) {
         if (event.GetEventObject() == this->window) this->window = nullptr;

@@ -118,6 +118,17 @@ void SpekPreferences::set_show_detailed_description(bool value)
     this->config->Flush();
 }
 
+bool SpekPreferences::get_frequency_gridlines()
+{
+    return this->config->ReadBool("/view/frequency_gridlines", true);
+}
+
+void SpekPreferences::set_frequency_gridlines(bool value)
+{
+    this->config->Write("/view/frequency_gridlines", value);
+    this->config->Flush();
+}
+
 int SpekPreferences::get_window_width()
 {
     int result = 640 * spek_platform_dpi_scale();

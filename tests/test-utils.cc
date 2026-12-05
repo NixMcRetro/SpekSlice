@@ -1,5 +1,6 @@
 #include "spek-utils.h"
 #include "spek-text-layout.h"
+#include "spek-ruler-layout.h"
 
 #include "test.h"
 
@@ -62,8 +63,43 @@ static void test_text_layout()
     test("tiny detail width not negative", 0, tiny.detail_width);
 }
 
+static void test_frequency_grid()
+{
+    const int factors[] = {1000, 2000, 5000, 10000, 20000, 0};
+    const auto normal = spek_ruler_ticks(factors, 0, 24000, 3.0, 300.0 / 24000, 12);
+    test("adaptive 48 kHz ticks", true, normal == std::vector<int>({0, 24000, 5000, 10000, 15000, 20000}));
+    const auto tall = spek_ruler_ticks(factors, 0, 22050, 3.0, 700.0 / 22050, 12);
+    test("taller 44.1 kHz view gains ticks", true, tall.size() > normal.size());
+    const auto dsd = spek_ruler_ticks(factors, 0, 176400, 3.0, 360.0 / 176400, 12);
+    test("high-rate ruler ticks", true, dsd.size() > 2 && dsd[2] == 20000);
+    const auto tiny = spek_ruler_ticks(factors, 0, 24000, 3.0, 4.0 / 24000, 12);
+    test("tiny ruler endpoints only", true, tiny == std::vector<int>({0, 24000}));
+    test("frequency bottom", 300.0, spek_ruler_offset(0, 0, 24000, true, 300.0/24000, 0));
+    test("frequency top", 0.0, spek_ruler_offset(24000, 0, 24000, true, 300.0/24000, 0));
+    test("frequency interior", 175.0, spek_ruler_offset(10000, 0, 24000, true, 300.0/24000, 0));
+    test("time ruler direction unchanged", 100.0, spek_ruler_offset(5, 0, 10, false, 20, 0));
+    std::vector<unsigned char> rgb(12 * 5 * 3, 0);
+    const auto before = rgb;
+    spek_blend_frequency_row(rgb.data(), 12, 5, 0);
+    spek_blend_frequency_row(rgb.data(), 12, 5, 4);
+    test("border rows untouched", true, rgb == before);
+    spek_blend_frequency_row(rgb.data(), 12, 5, 2);
+    bool correct = true;
+    for (int y = 0; y < 5; ++y)
+        for (int x = 0; x < 12; ++x)
+            for (int c = 0; c < 3; ++c)
+                correct = correct && rgb[(y * 12 + x) * 3 + c] ==
+                    (y == 2 && x > 0 && x < 11 && (x - 1) % 6 < 3 ? 31 : 0);
+    test("dotted overlay confined to selected row and interior", true, correct);
+    std::vector<unsigned char> bright(12 * 5 * 3, 255);
+    const auto original = bright;
+    spek_blend_frequency_row(bright.data(), 12, 5, 2);
+    test("white spectral peaks unchanged", true, bright == original);
+}
+
 void test_utils()
 {
     run("vercmp", test_vercmp);
     run("bounded spectrogram header text", test_text_layout);
+    run("adaptive frequency grid layout and blending", test_frequency_grid);
 }

@@ -36,6 +36,9 @@ SpekSlice generates a spectrogram for the input audio file.
 `-V`, `--version`
 :   Output version information then quit.
 
+`--gridlines`
+:   Include faint frequency gridlines in automatic PNG exports. By default, CLI exports omit gridlines regardless of the saved interactive preference. When launching an interactive window, this switch enables gridlines for that window.
+
 ## Keyboard Shortcuts
 
 ### Notes
@@ -60,6 +63,10 @@ On macOS, shortcut hints use the native modifier symbols: ⌘ (Command), ⇧ (Sh
 
 `Shift-F1`
 :   Show the about dialog.
+
+### View Menu
+
+**Frequency Gridlines** shows subtle dotted horizontal guides at the labelled frequency ticks. Enabled by default, the setting persists when changed through the View menu. Toggling only redraws the display, without restarting analysis. Interactive PNG exports include the guides exactly when they are enabled on screen.
 
 ### Analysis Menu
 

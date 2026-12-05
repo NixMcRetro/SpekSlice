@@ -28,6 +28,8 @@ public:
     bool save(const wxString& path, const SpekPngReplacement* replacement = nullptr,
         wxString* recovery = nullptr);
     bool can_save() const;
+    bool get_frequency_gridlines() const { return frequency_gridlines; }
+    void set_frequency_gridlines(bool enabled);
     void set_export_status(const wxString& message, bool failed);
     wxString analysis_menu_label(SpekAnalysisControl control) const;
     bool analysis_control_available(SpekAnalysisControl control) const;
@@ -99,6 +101,7 @@ private:
     enum palette palette;
     wxImage palette_image;
     wxImage image;
+    bool frequency_gridlines = false;
     bool analysis_failed = false;
     bool analysis_complete = false;
     wxString duration_warning;
