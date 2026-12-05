@@ -14,6 +14,8 @@ extern "C" {
 #include "spek-audio.h"
 #include "spek-audio-packet-pump.h"
 #include "spek-audio-frame.h"
+#include "spek-audio-timing.h"
+#include <limits>
 
 #include "test.h"
 
@@ -434,8 +436,41 @@ static void test_sample_allocation()
     av_freep(&buffer);
 }
 
+static void test_audio_timing()
+{
+    AudioIntervals i;
+    auto check = [&](const std::string& name, double seconds, int rate,
+        AVRational tb, int samples, AudioError expected, int64_t frames,
+        int64_t remainder, int64_t base) {
+        i.frames = i.remainder = i.base = -1;
+        test(name + " status", expected, spek_audio_intervals(seconds, rate, tb, samples, i));
+        test(name + " frames", frames, i.frames);
+        test(name + " remainder", remainder, i.remainder);
+        test(name + " base", base, i.base);
+    };
+    check("normal timing", 1.0, 48000, {1,48000}, 1000, AudioError::OK, 48, 0, 48000000);
+    check("fractional interval", 1.0, 48000, {1,48000}, 7, AudioError::OK, 6857, 48000, 336000);
+    check("truncated ticks", 0.25, 48000, {1,10}, 3, AudioError::OK, 3200, 0, 30);
+    check("zero duration raw decode", 0.0, 48000, {1,48000}, 1024, AudioError::OK, 0, 0, 49152000);
+    check("sub-frame interval", 0.002, 48000, {1,48000}, 1024, AudioError::OK, 0, 4608000, 49152000);
+    check("large product", 1048576.0, 192000, {1,1000000000}, 7,
+        AudioError::OK, 28760941714LL, 2000000000LL, 7000000000LL);
+    check("zero width", 1.0, 48000, {1,48000}, 0, AudioError::INVALID_ANALYSIS_SIZE, 0, 0, 0);
+    check("negative width", 1.0, 48000, {1,48000}, -1, AudioError::INVALID_ANALYSIS_SIZE, 0, 0, 0);
+    check("negative duration", -1.0, 48000, {1,48000}, 1, AudioError::NO_DURATION, 0, 0, 0);
+    check("NaN duration", std::numeric_limits<double>::quiet_NaN(), 48000, {1,48000}, 1, AudioError::NO_DURATION, 0, 0, 0);
+    check("infinite duration", std::numeric_limits<double>::infinity(), 48000, {1,48000}, 1, AudioError::NO_DURATION, 0, 0, 0);
+    check("zero rate", 1.0, 0, {1,48000}, 1, AudioError::INVALID_AUDIO_TIMING, 0, 0, 0);
+    check("zero numerator", 1.0, 48000, {0,48000}, 1, AudioError::INVALID_AUDIO_TIMING, 0, 0, 0);
+    check("zero denominator", 1.0, 48000, {1,0}, 1, AudioError::INVALID_AUDIO_TIMING, 0, 0, 0);
+    check("negative time base", 1.0, 48000, {-1,48000}, 1, AudioError::INVALID_AUDIO_TIMING, 0, 0, 0);
+    check("unrepresentable ticks", std::ldexp(1.0,63), 1, {1,1}, 1, AudioError::INVALID_AUDIO_TIMING, 0, 0, 0);
+    check("unrepresentable quotient", std::ldexp(1.0,62), 48000, {1,1}, 1, AudioError::INVALID_AUDIO_TIMING, 0, 0, 0);
+}
+
 void test_audio()
 {
+    run("audio timing arithmetic", test_audio_timing);
 #if LIBAVFORMAT_VERSION_MAJOR >= 62
     // FFmpeg 8.0+ (since 5a526fd) subtracts the encoder start/end padding from
     // the Xing duration.

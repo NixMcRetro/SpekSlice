@@ -81,6 +81,12 @@ static void check_pipeline_allocations()
     test("no buffers for invalid channel", 0, allocation_calls);
     spek_pipeline_close(channel);
 
+    auto *unknown_duration = spek_pipeline_open(audio.open(SAMPLES_DIR "/2ch-44100Hz-std.mpc", 0),
+        fft.create(8), 0, 0, WINDOW_HANN, 16, callback, &called, allocate_test);
+    test("unknown duration analysis rejected", AudioError::NO_DURATION, spek_pipeline_error(unknown_duration));
+    test("no buffers for unknown duration", 0, allocation_calls);
+    spek_pipeline_close(unknown_duration);
+
     test("null pipeline error", AudioError::OUT_OF_MEMORY, spek_pipeline_error(nullptr));
     spek_pipeline_start(nullptr);
     spek_pipeline_close(nullptr);

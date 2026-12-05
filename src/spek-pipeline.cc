@@ -3,6 +3,7 @@
 #include <assert.h>
 #include <atomic>
 #include <new>
+#include <limits>
 #include <math.h>
 #include <pthread.h>
 #include <stdint.h>
@@ -110,6 +111,19 @@ struct spek_pipeline * spek_pipeline_open(
     } else {
         p->file->start(channel, samples);
         if (!!p->file->get_error()) return p;
+        // A decoder can legitimately return samples without a known duration,
+        // but a time-labelled spectrogram needs a usable positive interval.
+        if (p->file->get_duration() <= 0.0 ||
+            (p->file->get_frames_per_interval() == 0 &&
+             p->file->get_error_per_interval() == 0)) {
+            p->error = AudioError::NO_DURATION;
+            return p;
+        }
+        // The inherited time ruler takes integer seconds.
+        if (p->file->get_duration() > std::numeric_limits<int>::max()) {
+            p->error = AudioError::INVALID_AUDIO_TIMING;
+            return p;
+        }
         p->nfft = p->fft->get_input_size();
         p->input_size = p->nfft * (NFFT * 2 + 1);
         // Zero the ring before the first window: short leading intervals
@@ -324,6 +338,9 @@ std::string spek_pipeline_desc(const struct spek_pipeline *pipeline, bool detail
         break;
     case AudioError::PIPELINE_INIT_ERROR:
         error = _("Cannot initialise analysis pipeline");
+        break;
+    case AudioError::INVALID_AUDIO_TIMING:
+        error = _("Invalid audio timing");
         break;
     case AudioError::OK:
         break;

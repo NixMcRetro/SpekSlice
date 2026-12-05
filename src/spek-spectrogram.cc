@@ -387,7 +387,7 @@ void SpekSpectrogram::render(wxDC& dc)
             time_ruler.draw(dc);
         }
 
-        if (this->sample_rate) {
+        if (this->sample_rate > 1) {
             // Frequency ruler.
             int freq = this->sample_rate / 2;
             int freq_factors[] = {1000, 2000, 5000, 10000, 20000, 0};
