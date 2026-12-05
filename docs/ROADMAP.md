@@ -30,7 +30,7 @@ The exact native candidate at `f72e9a1e95d6494784bde33b34429b189d26d806` is reta
 8. Interactive spectrograms: selective zoom, pan, scales, and cursor improvements.
 9. File management and comparison.
 10. Advanced analysis.
-11. Batch processing and export.
+11. Batch processing and export. [Approved batch spectrogram export design (#42)](https://github.com/NixMcRetro/SpekSlice/issues/42): deterministic directory/explicit-file processing, separate output root, optional recursion, dry-run, safe collision handling, progress/cancellation, and machine-readable results. Preserve the existing single-file CLI; defer implementation until alpha acceptance and distribution preparation unless explicitly reprioritised.
 12. Performance, caching, compatibility, and final polish.
 
 ## Release Gates
