@@ -608,6 +608,31 @@ void SpekSpectrogram::render(wxDC& dc)
 
     if (plot_width <= 0 || plot_height <= 0) return;
 
+    if (this->analysis_failed) {
+        // Keep the file header and diagnostic visible, without requiring a
+        // click before the next Open or drag-and-drop. No stale plot or scale.
+        const int centre_x = LPAD + plot_width / 2;
+        const int line_gap = GAP;
+        const int block_height = large_height + normal_height * 2 + line_gap * 2;
+        const int first_y = plot_top + spek_max(0, (plot_height - block_height) / 2);
+        auto draw_line = [&](const wxString& value, const wxFont& font,
+                             const wxColour& colour, int y, int height) {
+            if (y + height > plot_top + plot_height) return;
+            dc.SetFont(font);
+            dc.SetTextForeground(colour);
+            const wxString line = fit(value, plot_width, SpekTextTrim::End);
+            dc.DrawText(line, centre_x - dc.GetTextExtent(line).GetWidth() / 2, y);
+        };
+        draw_line(_("Unable to Analyse Audio"), large_font, wxColour(255, 160, 130),
+            first_y, large_height);
+        draw_line(this->desc, normal_font, wxColour(220, 220, 220),
+            first_y + large_height + line_gap, normal_height);
+        draw_line(_("Open or drop another audio file to continue."), normal_font,
+            wxColour(170, 170, 170), first_y + large_height + normal_height + 2 * line_gap,
+            normal_height);
+        return;
+    }
+
     const wxImage& display_image = has_preview ? this->resize_preview : this->image;
     if (display_image.IsOk() && display_image.GetWidth() > 1 && display_image.GetHeight() > 1) {
         // The warning gets its own line above the plot, never over the data.
@@ -787,19 +812,8 @@ void SpekSpectrogram::fail_analysis(const wxString& message)
             wxFprintf(stderr, _("Cannot analyse audio: %s\n"), this->desc);
             this->GetParent()->Close(true);
         });
-    } else {
-        // Defer until construction/analysis teardown completes; discard
-        // stale errors if a newer file or setting has already been selected.
-        const auto failed_generation = this->generation;
-        this->CallAfter([this, failed_generation] {
-            if (failed_generation != this->generation || !this->analysis_failed ||
-                !this->pngpath.IsEmpty() || this->IsBeingDeleted() ||
-                this->GetParent()->IsBeingDeleted()) return;
-            wxMessageBox(wxString::Format(_("Cannot analyse audio:\n%s\n\n%s"),
-                wxFileName(this->path).GetFullName(), this->desc),
-                _("Unable to Analyse Audio"), wxOK | wxICON_ERROR, this->GetParent());
-        });
     }
+    // Interactive failures stay visible in render(); no modal alert.
 }
 
 void SpekSpectrogram::stop()
