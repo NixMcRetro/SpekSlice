@@ -1,6 +1,6 @@
 # SpekSlice Roadmap
 
-Updated 5 December 2026. Phases 1-5 complete; Phase 6 is in progress.
+Updated 5 December 2026. Phases 1-6 engine work complete; Phase 7C native acceptance pending, Phase 7D upstream evidence review underway. Phase 8A portable dependency inventory is next; later feature families retain their historical planning numbers until explicitly rescheduled.
 
 ## Scope
 
@@ -10,7 +10,11 @@ Free, open-source acoustic spectrum analyser, primarily for macOS 27 on Apple Si
 
 Forked from Spek-X at `780e2042d8e669cd4ce2f568e2170454ed635f80`. See HERITAGE.md. GPLv3 and inherited terms retained; binary redistribution audit remains outstanding. Phase 2 merged in `e95153b434890cf8f8167dfa935f3e69fe827400`. Native M5 macOS 27.2.1 and hosted macOS 26.7.2 ARM64 builds passed 504 assertions; local GUI smoke tests and FFT benchmarks passed. Modern RDFT uses double precision and correct Nyquist indexing (credit hannesbraun, original Spek #338). No release yet.
 
-## Work Queue
+## Current Alpha Checkpoint
+
+SpekSlice 0.1.0-alpha is merged; PRs #25-31 cover header, Analysis controls, resize preview, local bundle, unified status, modifier symbols and offline keyboard help. Latest PR #31 passed 1,571 assertions and both standalone and bundled export tests. Earlier native M5 builds and screenshots validate local launch, alpha branding, long-path layout and spectral output; the final Phase 7C native batch and fixture checksum remain pending. See the [Phase 7D upstream evidence review](UPSTREAM.md#phase-7d-evidence-review---5-december-2026) for scoped bug dispositions and targeted fixture work. The local bundle is not portable. No public release or upstream issue closure.
+
+## Historical Work Queue
 
 1. Complete: provenance, licence and attribution documents.
 2. Complete: native ARM64 development baseline and FFT accuracy correction; macOS 26 hosted CI passed.
