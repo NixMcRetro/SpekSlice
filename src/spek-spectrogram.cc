@@ -20,6 +20,7 @@ BEGIN_EVENT_TABLE(SpekSpectrogram, wxWindow)
     EVT_CHAR(SpekSpectrogram::on_char)
     EVT_PAINT(SpekSpectrogram::on_paint)
     EVT_SIZE(SpekSpectrogram::on_size)
+    EVT_TIMER(wxID_ANY, SpekSpectrogram::on_completion_timer)
     SPEK_EVT_HAVE_SAMPLE(SpekSpectrogram::on_have_sample)
 END_EVENT_TABLE()
 
@@ -50,6 +51,7 @@ SpekSpectrogram::SpekSpectrogram(wxFrame *parent) :
     audio(new Audio()), // TODO: refactor
     fft(new FFT()),
     pipeline(NULL),
+    completion_timer(this),
     streams(0),
     stream(0),
     channels(0),
@@ -220,52 +222,19 @@ void SpekSpectrogram::on_have_sample(wxEvent& event)
     const float *values = ev->get_values();
 
     if (sample == -1) {
-        if (!this->pipeline) return;
-        if (!!spek_pipeline_error(this->pipeline)) {
-            const auto message = wxString::FromUTF8(spek_pipeline_desc(this->pipeline,
-                SpekPreferences::get().get_show_detailed_description()).c_str());
-            this->stop();
-            this->fail_analysis(message);
-            return;
-        }
-        SpekAnalysisResult result;
-        if (!spek_pipeline_result(this->pipeline, result)) {
-            this->stop();
-            this->fail_analysis(_("Analysis did not complete"));
-            return;
-        }
-        this->analysis_complete = true;
-        if (result.decoded_frames != result.expected_frames) {
-            const double seconds = static_cast<double>(result.decoded_frames) / this->sample_rate;
-            this->duration_warning = wxString::Format(
-                result.decoded_frames < result.expected_frames ?
-                    _("Shorter than duration estimate (%.3f s decoded)") :
-                    _("Longer than duration estimate (%.3f s decoded)"), seconds);
-            if (!this->pngpath.IsEmpty()) {
-                wxFprintf(stderr, _("Warning: %s\n"), this->duration_warning);
-            }
-        }
+        this->terminal_seen = true;
+        this->finish_analysis();
+        return;
+    }
+
+    if (!this->image.IsOk() || !values || sample < 0 ||
+        sample != this->received_columns || sample >= this->image.GetWidth() ||
+        bands != this->image.GetHeight()) {
         this->stop();
-        this->Refresh();
-
-        if (!this->pngpath.IsEmpty()) {
-            const wxString output = this->pngpath;
-            this->pngpath.clear();
-            const bool saved = this->save(output);
-            spek_export_exit_status = saved ? 0 : 1;
-            if (!saved) {
-                wxFprintf(stderr, _("Cannot save new PNG: %s\n"), output);
-            }
-            this->GetParent()->Close(true);
-        }
-
+        this->fail_analysis(_("Missing or invalid analysis data"));
         return;
     }
-
-    if (!this->pipeline || !this->image.IsOk() || !values || sample < 0 ||
-        sample >= this->image.GetWidth() || bands != this->image.GetHeight()) {
-        return;
-    }
+    ++this->received_columns;
     double range = this->urange - this->lrange;
     for (int y = 0; y < bands; y++) {
         double value = fmin(this->urange, fmax(this->lrange, values[y]));
@@ -298,6 +267,72 @@ static wxString freq_formatter(int unit)
 static wxString density_formatter(int unit)
 {
     return wxString::Format(_("%d dB"), -unit);
+}
+
+void SpekSpectrogram::on_completion_timer(wxTimerEvent& event)
+{
+    if (event.GetId() != this->completion_timer.GetId()) {
+        event.Skip();
+        return;
+    }
+    this->finish_analysis();
+}
+
+void SpekSpectrogram::finish_analysis()
+{
+    if (!this->pipeline || !spek_pipeline_finished(this->pipeline)) return;
+
+    // A terminal callback can fail before it queues an event. Poll the
+    // finished/error state as a fallback. For successful analysis, allow
+    // queued columns to arrive before deciding whether data is missing.
+    SpekAnalysisResult pending;
+    if (!this->terminal_seen && !spek_pipeline_error(this->pipeline) &&
+        spek_pipeline_result(this->pipeline, pending) &&
+        this->received_columns != pending.completed_columns) return;
+    if (!!spek_pipeline_error(this->pipeline)) {
+        const auto message = wxString::FromUTF8(spek_pipeline_desc(this->pipeline,
+            SpekPreferences::get().get_show_detailed_description()).c_str());
+        this->stop();
+        this->fail_analysis(message);
+        return;
+    }
+    SpekAnalysisResult result;
+    if (!spek_pipeline_result(this->pipeline, result) ||
+        this->received_columns != result.completed_columns) {
+        this->stop();
+        this->fail_analysis(_("Analysis did not complete"));
+        return;
+    }
+    this->analysis_complete = true;
+    if (result.decoded_frames != result.expected_frames) {
+        const double seconds = static_cast<double>(result.decoded_frames) / this->sample_rate;
+        this->duration_warning = wxString::Format(
+            result.decoded_frames < result.expected_frames ?
+                _("Shorter than duration estimate (%.3f s decoded)") :
+                _("Longer than duration estimate (%.3f s decoded)"), seconds);
+        if (!this->pngpath.IsEmpty()) {
+            wxFprintf(stderr, _("Warning: %s\n"), this->duration_warning);
+        }
+    }
+    this->stop();
+    this->Refresh();
+
+    if (!this->pngpath.IsEmpty()) {
+        const wxString output = this->pngpath;
+        this->pngpath.clear();
+        const bool saved = this->save(output);
+        spek_export_exit_status = saved ? 0 : 1;
+        if (!saved) {
+            wxFprintf(stderr, _("Cannot save new PNG: %s\n"), output);
+        }
+        this->GetParent()->Close(true);
+    }
+
+    return;
+}
+
+if (!this->pipeline || !this->image.IsOk() || !values || sample < 0 ||
+    sample >= this->image.GetWidth() || bands != this->image.GetHeight()) {
 }
 
 void SpekSpectrogram::render(wxDC& dc)
@@ -492,6 +527,8 @@ void SpekSpectrogram::start()
     wxSize size = GetClientSize();
     int samples = size.GetWidth() - LPAD - RPAD;
     this->analysis_complete = false;
+    this->received_columns = 0;
+    this->terminal_seen = false;
     this->duration_warning.clear();
     if (samples > 0) {
         this->analysis_failed = false;
@@ -511,6 +548,11 @@ void SpekSpectrogram::start()
             this->callback_context = {this, this->generation};
             this->pipeline = spek_pipeline_open(std::move(file), std::move(plan),
                 this->stream, this->channel, this->window_function, samples, pipeline_cb, &this->callback_context);
+            if (!this->completion_timer.Start(50)) {
+                this->stop();
+                this->fail_analysis(_("Cannot initialise completion timer"));
+                return;
+            }
             spek_pipeline_start(this->pipeline);
             this->desc = wxString::FromUTF8(spek_pipeline_desc(this->pipeline,
                 SpekPreferences::get().get_show_detailed_description()).c_str());
@@ -559,6 +601,7 @@ void SpekSpectrogram::stop()
 {
     // Invalidate queued data and completion events before joining. Do not
     // dispatch arbitrary GUI events while changing pipeline ownership.
+    this->completion_timer.Stop();
     ++this->generation;
     auto *old = this->pipeline;
     this->pipeline = nullptr;

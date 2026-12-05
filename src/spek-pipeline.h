@@ -44,6 +44,8 @@ struct SpekAnalysisResult
 // Available only after successful completion. Safe to query from the GUI.
 bool spek_pipeline_result(const struct spek_pipeline *pipeline, SpekAnalysisResult& result);
 
+// True once the reader has joined the worker and attempted terminal delivery.
+bool spek_pipeline_finished(const struct spek_pipeline *pipeline);
 AudioError spek_pipeline_error(const struct spek_pipeline *pipeline);
 void spek_pipeline_start(struct spek_pipeline *pipeline);
 // Request cooperative cancellation; close joins before freeing resources.

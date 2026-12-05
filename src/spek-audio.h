@@ -62,6 +62,7 @@ enum class AudioError
     INVALID_AUDIO_TIMING,
     DECODER_CANCELLED,
     NO_DECODED_AUDIO,
+    CALLBACK_ERROR,
 };
 
 inline bool operator!(AudioError error) {
