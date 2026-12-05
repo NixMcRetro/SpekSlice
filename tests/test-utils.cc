@@ -89,12 +89,20 @@ static void test_frequency_grid()
         for (int x = 0; x < 12; ++x)
             for (int c = 0; c < 3; ++c)
                 correct = correct && rgb[(y * 12 + x) * 3 + c] ==
-                    (y == 2 && x > 0 && x < 11 && (x - 1) % 6 < 3 ? 31 : 0);
+                    (y == 2 && x > 0 && x < 11 && (x - 1) % 6 < 3 ? 64 : 0);
     test("dotted overlay confined to selected row and interior", true, correct);
     std::vector<unsigned char> bright(12 * 5 * 3, 255);
     const auto original = bright;
     spek_blend_frequency_row(bright.data(), 12, 5, 2);
     test("white spectral peaks unchanged", true, bright == original);
+    std::vector<unsigned char> coloured(12 * 5 * 3, 0);
+    const size_t pos = (2 * 12 + 1) * 3;
+    coloured[pos] = 0;
+    coloured[pos + 1] = 128;
+    coloured[pos + 2] = 255;
+    spek_blend_frequency_row(coloured.data(), 12, 5, 2);
+    test("25 percent guide preserves colour contrast", true,
+        coloured[pos] == 64 && coloured[pos + 1] == 160 && coloured[pos + 2] == 255);
 }
 
 void test_utils()
