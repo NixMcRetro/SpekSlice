@@ -506,22 +506,39 @@ static void test_codec_regression_fixtures()
         const char *reference;
         int bits;
         bool duration_exact;
+        int frames;
+        int rate;
     };
-    const Case cases[] = {
-        {"pcm16.wav", "pcm16", 16, true},
-        {"tagged.wav", "pcm16", 16, true},
-        {"plain.aiff", "pcm16", 16, true},
-        {"tagged.aiff", "pcm16", 16, true},
-        {"plain.flac", "pcm16", 16, true},
-        {"cover.flac", "pcm16", 16, true},
-        {"pcm32.wav", "pcm32", 32, true},
-        {"pcm32.flac", "pcm32", 32, true},
-        {"priming.opus", "opus", 0, false},
+    std::vector<Case> cases = {
+        {"pcm16.wav", "pcm16", 16, true, 4800, 48000},
+        {"tagged.wav", "pcm16", 16, true, 4800, 48000},
+        {"plain.aiff", "pcm16", 16, true, 4800, 48000},
+        {"tagged.aiff", "pcm16", 16, true, 4800, 48000},
+        {"plain.flac", "pcm16", 16, true, 4800, 48000},
+        {"cover.flac", "pcm16", 16, true, 4800, 48000},
+        {"pcm32.wav", "pcm32", 32, true, 4800, 48000},
+        {"pcm32.flac", "pcm32", 32, true, 4800, 48000},
+        {"priming.opus", "opus", 0, false, 4800, 48000},
+        {"stereo.dsf", "dsf", 0, true, 12288, 352800},
+        {"plain.mp3", "mp3", 0, false, 4800, 48000},
+        {"cover.mp3", "mp3", 0, false, 4800, 48000},
+        {"lossless32.wv", "pcm32", 32, true, 4800, 48000},
     };
     const std::string root = std::string(directory) + "/";
-    constexpr int frames = 4800;
+    const bool hybrid_ready = std::ifstream(root + "hybrid-ready").good();
+    const char *ci = std::getenv("GITHUB_ACTIONS");
+    if (ci && std::string(ci) == "true") {
+        test("CI hybrid WavPack fixtures present", true, hybrid_ready);
+    }
+    if (hybrid_ready) {
+        cases.push_back({"hybrid-int.wv", "hybrid-int", 0, true, 4800, 48000});
+        cases.push_back({"hybrid-float.wv", "hybrid-float", 0, true, 4800, 48000});
+    } else {
+        std::cerr << "Hybrid WavPack cases not requested (wavpack CLI absent)." << std::endl;
+    }
     Audio audio;
     for (const auto& item : cases) {
+        const int frames = item.frames;
         for (int channel = 0; channel < 2; ++channel) {
             run(std::string("codec regression: ") + item.name + " channel " +
                 std::to_string(channel + 1), [&] () {
@@ -539,10 +556,10 @@ static void test_codec_regression_fixtures()
                 test("codec open", AudioError::OK, file->get_error());
                 if (!!file->get_error()) return;
                 test("audio stream count", 1, file->get_streams());
-                test("sample rate", 48000, file->get_sample_rate());
+                test("sample rate", item.rate, file->get_sample_rate());
                 test("channels", 2, file->get_channels());
                 if (item.bits) test("bit depth", item.bits, file->get_bits_per_sample());
-                if (item.duration_exact) test("duration", 0.1, file->get_duration());
+                if (item.duration_exact) test("duration", static_cast<double>(frames) / item.rate, file->get_duration());
                 file->start(channel, 37);
                 test("decoder start", AudioError::OK, file->get_error());
                 if (!!file->get_error()) return;
@@ -574,6 +591,17 @@ static void test_codec_regression_fixtures()
             });
         }
     }
+    run("MP3 album art duration invariance", [&] () {
+        auto plain = audio.open(root + "plain.mp3", 0);
+        auto cover = audio.open(root + "cover.mp3", 0);
+        test("plain MP3 open", AudioError::OK, plain->get_error());
+        test("cover MP3 open", AudioError::OK, cover->get_error());
+        if (!plain->get_error() && !cover->get_error()) {
+            test("cover art does not extend duration", plain->get_duration(),
+                cover->get_duration());
+        }
+    });
+
 }
 
 void test_audio()
