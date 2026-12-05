@@ -69,10 +69,12 @@ codesign --verify --strict --verbose=2 "$app"
 [ "$(plutil -extract CFBundleDocumentTypes.0.LSHandlerRank raw -o - "$plist")" = Alternate ]
 version="$("$app/Contents/MacOS/SpekSlice" --version)"
 echo "$version"
-case "$version" in
-    "SpekSlice version "*) ;;
-    *) echo "Unexpected app version banner." >&2; exit 1 ;;
-esac
+full_version="$(plutil -extract SpekSliceVersion raw -o - "$plist")"
+numeric_version="${full_version%%-*}"
+[ "$version" = "SpekSlice version $full_version" ]
+[ "$(plutil -extract CFBundleShortVersionString raw -o - "$plist")" = "$numeric_version" ]
+[ "$(plutil -extract CFBundleVersion raw -o - "$plist")" = "$numeric_version" ]
+echo "Bundle version matches application: $full_version"
 if [ "${SPEKSLICE_BUNDLE_TEST_EXPORT:-0}" = 1 ]; then
     python3 "$root/dist/osx/test-export.py" "$app/Contents/MacOS/SpekSlice"
 fi

@@ -25,6 +25,8 @@ public:
     ~SpekSpectrogram();
     void open(const wxString& path, const wxString& pngpath);
     bool save(const wxString& path);
+    bool can_save() const;
+    void set_export_status(const wxString& message, bool failed);
     wxString analysis_menu_label(SpekAnalysisControl control) const;
     bool analysis_control_available(SpekAnalysisControl control) const;
     void choose_analysis(SpekAnalysisControl control);
@@ -37,12 +39,13 @@ private:
     void on_have_sample(wxEvent& evt);
     void on_completion_timer(wxTimerEvent& evt);
     void finish_analysis();
-    void render(wxDC& dc);
+    void render(wxDC& dc, bool exporting = false);
 
     static void pipeline_cb(int bands, int sample, float *values, void *cb_data);
     void start(bool retain_resize_preview = false);
     void restart_after_resize();
     void clear_resize_preview();
+    void capture_preview();
     void stop();
     void fail_analysis(const wxString& message);
 
@@ -70,6 +73,9 @@ private:
     bool resize_pending = false;
     wxImage resize_preview;
     wxString resize_preview_warning;
+    wxString preview_description;
+    int preview_channel = -1;
+    bool channel_preview = false;
     int received_columns = 0;
     bool terminal_seen = false;
     int completion_wait_ticks = 0;
@@ -94,6 +100,8 @@ private:
     bool analysis_failed = false;
     bool analysis_complete = false;
     wxString duration_warning;
+    wxString export_status;
+    bool export_failed = false;
     int prev_width;
     int fft_bits;
     int urange;

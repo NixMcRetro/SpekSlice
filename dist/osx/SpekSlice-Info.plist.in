@@ -19,8 +19,10 @@
     <key>CFBundlePackageType</key>
     <string>APPL</string>
     <key>CFBundleShortVersionString</key>
-    <string>@VERSION@</string>
+    <string>@SPEKSLICE_BUNDLE_VERSION@</string>
     <key>CFBundleVersion</key>
+    <string>@SPEKSLICE_BUNDLE_VERSION@</string>
+    <key>SpekSliceVersion</key>
     <string>@VERSION@</string>
     <key>NSPrincipalClass</key>
     <string>NSApplication</string>

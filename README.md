@@ -81,6 +81,8 @@ SpekSlice is maintained by Nix McRetro and builds on the work of Alexander Kojev
 
 The project uses [FFmpeg](https://ffmpeg.org/) and [wxWidgets](https://www.wxwidgets.org/). See the [heritage](docs/HERITAGE.md), [full credits](CREDITS.md), [licence](LICENSE), [inherited notices](LICENCE.md), and [third-party release compliance](docs/THIRD-PARTY-NOTICES.md). The original Git history and licence grants are preserved.
 
+The independent SpekSlice development version is `0.1.0-alpha`, based on Spek-X 0.9.4. This is not a public binary release.
+
 SpekSlice is free software under the inherited GNU GPLv3 terms, including applicable later-version grants. It is not an official Spek or Spek-X release.
 
 **Happy spekking! 🎶**
