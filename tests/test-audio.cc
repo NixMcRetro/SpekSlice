@@ -13,6 +13,7 @@ extern "C" {
 
 #include "spek-audio.h"
 #include "spek-audio-packet-pump.h"
+#include "spek-audio-frame.h"
 
 #include "test.h"
 
@@ -199,7 +200,7 @@ static void test_read_before_start()
     if (!!file->get_error()) return;
     // No decoded buffer may be exposed before a channel is selected.
     test("read before start rejected", -1, file->read());
-    test("read before start reports error", true, !!file->get_error());
+    test("read before start reports error", AudioError::DECODER_NOT_STARTED, file->get_error());
     test("no buffer before start", true, file->get_buffer() == nullptr);
     test("repeated unstarted read rejected", -1, file->read());
 }
@@ -357,6 +358,82 @@ static void test_packet_pump()
         {{'r', again}, {'p', eof}, {'f', eof}}, {0, 0});
 }
 
+static void test_frame_validation()
+{
+    AVFrame *frame = av_frame_alloc();
+    test("allocate synthetic frame", true, frame != nullptr);
+    if (!frame) return;
+    frame->format = AV_SAMPLE_FMT_S16;
+    frame->sample_rate = 48000;
+    frame->nb_samples = 32;
+    av_channel_layout_default(&frame->ch_layout, 2);
+#if LIBAVUTIL_VERSION_MAJOR < 59
+    frame->channels = 2;
+    frame->channel_layout = AV_CH_LAYOUT_STEREO;
+#endif
+    const int allocated = av_frame_get_buffer(frame, 0);
+    test("allocate packed plane", 0, allocated);
+    if (allocated < 0) {
+        av_frame_free(&frame);
+        return;
+    }
+    const uint8_t *data = nullptr;
+    size_t stride = 0;
+    auto validate = [&](int channels, int channel, int rate) {
+        return spek_validate_audio_frame(frame, channels, channel, rate, data, stride);
+    };
+    test("valid packed frame", AudioError::OK, validate(2, 1, 48000));
+    test("packed data", true, data == frame->data[0]);
+    test("packed stride", size_t(2), stride);
+    test("changed channel count", AudioError::INVALID_AUDIO_FRAME, validate(1, 0, 48000));
+    test("changed sample rate", AudioError::INVALID_AUDIO_FRAME, validate(2, 0, 44100));
+    test("negative channel", AudioError::INVALID_AUDIO_FRAME, validate(2, -1, 48000));
+    test("out of range channel", AudioError::INVALID_AUDIO_FRAME, validate(2, 2, 48000));
+    frame->format = AV_SAMPLE_FMT_U8;
+    test("unsupported frame format", AudioError::BAD_SAMPLE_FORMAT, validate(2, 0, 48000));
+    frame->format = AV_SAMPLE_FMT_S16;
+    frame->nb_samples = -1;
+    test("negative frame size", AudioError::INVALID_AUDIO_FRAME, validate(2, 0, 48000));
+    frame->nb_samples = 32;
+    const int linesize = frame->linesize[0];
+    frame->linesize[0] = 1;
+    test("short plane stride", AudioError::INVALID_AUDIO_FRAME, validate(2, 0, 48000));
+    frame->linesize[0] = linesize;
+    auto *plane = frame->extended_data[0];
+    frame->extended_data[0] = nullptr;
+    test("missing packed plane", AudioError::INVALID_AUDIO_FRAME, validate(2, 0, 48000));
+    frame->extended_data[0] = plane;
+    const auto size = frame->buf[0]->size;
+    frame->buf[0]->size = 1;
+    test("short backing buffer", AudioError::INVALID_AUDIO_FRAME, validate(2, 0, 48000));
+    frame->buf[0]->size = size;
+    av_frame_free(&frame);
+}
+
+static void test_sample_allocation()
+{
+    float *buffer = nullptr;
+    int capacity = 0;
+    int calls = 0;
+    auto fail = [&](void *, size_t, size_t) -> void * { ++calls; return nullptr; };
+    test("initial allocation failure", false, spek_grow_sample_buffer(buffer, capacity, 4, fail));
+    test("initial failure unchanged", true, !buffer && capacity == 0);
+    const bool grown = spek_grow_sample_buffer(buffer, capacity, 4, av_realloc_array);
+    test("successful allocation", true, grown);
+    if (grown) {
+        buffer[0] = 0.25f;
+        auto *original = buffer;
+        test("growth failure", false, spek_grow_sample_buffer(buffer, capacity, 8, fail));
+        test("retain original allocation", true, buffer == original && capacity == 4);
+        test("retain original data", true, buffer == original && buffer[0] == 0.25f);
+        test("reuse capacity", true, spek_grow_sample_buffer(buffer, capacity, 2, fail));
+        test("no redundant allocation", 2, calls);
+        test("successful growth", true, spek_grow_sample_buffer(buffer, capacity, 8, av_realloc_array));
+        test("new capacity", 8, capacity);
+    }
+    av_freep(&buffer);
+}
+
 void test_audio()
 {
 #if LIBAVFORMAT_VERSION_MAJOR >= 62
@@ -430,6 +507,8 @@ void test_audio()
 
     run("invalid decoder start and recovery", test_invalid_start);
     run("read before decoder start", test_read_before_start);
+    run("decoded frame validation", test_frame_validation);
+    run("sample allocation failure and recovery", test_sample_allocation);
     run("malformed and truncated inputs", test_malformed_inputs);
     run("decoder packet state", test_packet_pump);
 

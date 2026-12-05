@@ -52,6 +52,9 @@ enum class AudioError
     BAD_SAMPLE_FORMAT,
     INVALID_ANALYSIS_SIZE,
     DECODER_READ_ERROR,
+    DECODER_NOT_STARTED,
+    OUT_OF_MEMORY,
+    INVALID_AUDIO_FRAME,
 };
 
 inline bool operator!(AudioError error) {

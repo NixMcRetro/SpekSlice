@@ -274,6 +274,15 @@ std::string spek_pipeline_desc(const struct spek_pipeline *pipeline)
     case AudioError::DECODER_READ_ERROR:
         error = _("Cannot decode audio");
         break;
+    case AudioError::DECODER_NOT_STARTED:
+        error = _("Decoder not initialised");
+        break;
+    case AudioError::OUT_OF_MEMORY:
+        error = _("Not enough memory");
+        break;
+    case AudioError::INVALID_AUDIO_FRAME:
+        error = _("Invalid decoded audio frame");
+        break;
     case AudioError::OK:
         break;
     }

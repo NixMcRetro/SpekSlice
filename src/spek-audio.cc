@@ -11,6 +11,7 @@ extern "C" {
 
 #include "spek-audio.h"
 #include "spek-audio-packet-pump.h"
+#include "spek-audio-frame.h"
 
 class AudioFileImpl : public AudioFile
 {
@@ -50,7 +51,8 @@ private:
     int channels;
     double duration;
 
-    int channel;
+    int channel = 0;
+    bool started = false;
 
     AVPacket *packet;
     AVFrame *frame;
@@ -180,11 +182,7 @@ std::unique_ptr<AudioFile> Audio::open(const std::string& file_name, int stream)
     }
 
     if (!error) {
-        AVSampleFormat fmt = (AVSampleFormat)codecpar->format;
-        if (fmt != AV_SAMPLE_FMT_S16 && fmt != AV_SAMPLE_FMT_S16P &&
-            fmt != AV_SAMPLE_FMT_S32 && fmt != AV_SAMPLE_FMT_S32P &&
-            fmt != AV_SAMPLE_FMT_FLT && fmt != AV_SAMPLE_FMT_FLTP &&
-            fmt != AV_SAMPLE_FMT_DBL && fmt != AV_SAMPLE_FMT_DBLP ) {
+        if (!spek_supported_sample_format(codecpar->format)) {
             error = AudioError::BAD_SAMPLE_FORMAT;
         }
     }
@@ -206,10 +204,15 @@ AudioFileImpl::AudioFileImpl(
     sample_rate(sample_rate),
     bits_per_sample(bits_per_sample), streams(streams), channels(channels), duration(duration)
 {
-    this->packet = av_packet_alloc();
-    this->packet->data = nullptr;
-    this->packet->size = 0;
-    this->frame = av_frame_alloc();
+    this->packet = nullptr;
+    this->frame = nullptr;
+    if (!error) {
+        this->packet = av_packet_alloc();
+        this->frame = av_frame_alloc();
+        if (!this->packet || !this->frame) {
+            this->error = AudioError::OUT_OF_MEMORY;
+        }
+    }
     this->buffer_len = 0;
     this->buffer = nullptr;
     this->frames_per_interval = 0;
@@ -258,12 +261,17 @@ void AudioFileImpl::start(int channel, int samples)
     this->error_base = samples * (int64_t)stream->time_base.den;
     this->frames_per_interval = av_rescale_rnd(duration, rate, this->error_base, AV_ROUND_DOWN);
     this->error_per_interval = (duration * rate) % this->error_base;
+    this->started = true;
 }
 
 int AudioFileImpl::read()
 {
     if (!!this->get_error()) {
         // Stop on error.
+        return -1;
+    }
+    if (!this->started) {
+        this->error = AudioError::DECODER_NOT_STARTED;
         return -1;
     }
 
@@ -299,50 +307,49 @@ int AudioFileImpl::read()
             av_frame_unref(this->frame);
             continue;
         }
-        // We have the data, normalise and write to the buffer.
-        if (samples > this->buffer_len) {
-            this->buffer = static_cast<float*>(
-                av_realloc(this->buffer, samples * sizeof(float))
-            );
-            this->buffer_len = samples;
+        const uint8_t *data;
+        size_t stride;
+        const auto validation = spek_validate_audio_frame(this->frame,
+            this->channels, this->channel, this->sample_rate, data, stride);
+        if (!!validation) {
+            this->error = validation;
+            av_frame_unref(this->frame);
+            return -1;
+        }
+        if (!spek_grow_sample_buffer(this->buffer, this->buffer_len, samples, av_realloc_array)) {
+            this->error = AudioError::OUT_OF_MEMORY;
+            av_frame_unref(this->frame);
+            return -1;
         }
 
-        AVSampleFormat format = static_cast<AVSampleFormat>(this->frame->format);
-        int is_planar = av_sample_fmt_is_planar(format);
+        const auto format = static_cast<AVSampleFormat>(this->frame->format);
+        const size_t first = av_sample_fmt_is_planar(format) ? 0 : this->channel;
         for (int sample = 0; sample < samples; ++sample) {
-            uint8_t *data;
-            int offset;
-            if (is_planar) {
-                // extended_data contains all channel planes, including those beyond data[8].
-                data = this->frame->extended_data[this->channel];
-                offset = sample;
-            } else {
-                data = this->frame->data[0];
-                offset = sample * this->channels + this->channel;
-            }
+            const size_t offset = static_cast<size_t>(sample) * stride + first;
             float value;
             switch (format) {
             case AV_SAMPLE_FMT_S16:
             case AV_SAMPLE_FMT_S16P:
-                value = reinterpret_cast<int16_t*>(data)[offset]
+                value = reinterpret_cast<const int16_t*>(data)[offset]
                     / static_cast<float>(INT16_MAX);
                 break;
             case AV_SAMPLE_FMT_S32:
             case AV_SAMPLE_FMT_S32P:
-                value = reinterpret_cast<int32_t*>(data)[offset]
+                value = reinterpret_cast<const int32_t*>(data)[offset]
                     / static_cast<float>(INT32_MAX);
                 break;
             case AV_SAMPLE_FMT_FLT:
             case AV_SAMPLE_FMT_FLTP:
-                value = reinterpret_cast<float*>(data)[offset];
+                value = reinterpret_cast<const float*>(data)[offset];
                 break;
             case AV_SAMPLE_FMT_DBL:
             case AV_SAMPLE_FMT_DBLP:
-                value = reinterpret_cast<double*>(data)[offset];
+                value = reinterpret_cast<const double*>(data)[offset];
                 break;
             default:
-                value = 0.0f;
-                break;
+                this->error = AudioError::BAD_SAMPLE_FORMAT;
+                av_frame_unref(this->frame);
+                return -1;
             }
             this->buffer[sample] = value;
         }
