@@ -17,7 +17,7 @@ Ever wondered what's hiding in an audio file? SpekSlice turns sound into colour,
 | --- | --- |
 | 🌈 **Spectrograms** | See how frequencies and their levels change over time |
 | 🎵 **Audio Decoding** | Open WAV, FLAC, MP3, and other supported formats through FFmpeg |
-| 🎚️ **Channel Selection** | Inspect individual audio channels, rather than accidentally analysing the same one twice |
+| 🎚️ **Analysis Menu** | Select individual channels and streams, FFT sizes, window functions, palettes, and dBFS limits |
 | 📐 **Window Functions** | Hann, Hamming, and Blackman-Harris for spectral analysis |
 | 🔬 **FFT Accuracy** | Double-precision modern RDFT, corrected Nyquist handling, and independent reference tests |
 | 🖼️ **Image Export** | Save a spectrogram as a new PNG without replacing existing files |
@@ -31,14 +31,14 @@ SpekSlice is an independent continuation of Spek-X, with Apple silicon and moder
 
 | Verified Environment | Result |
 | --- | --- |
-| macOS 26.7.2, ARM64, hosted CI | 1,539 regression assertions and application export safety tests passed |
+| macOS 26.7.2, ARM64, hosted CI | 1,571 regression assertions and application export safety tests passed |
 | macOS 27.2.1, M5 MacBook Air | Phase 6G native build, 1,533 assertions, export safety, and spectral GUI checks passed |
 
-Native testing confirmed channel selection, silence, short and long tones, and unequal-duration streams. The newer save-dialog changes have passed hosted CI; their native interaction still needs checking. Other platforms and the legacy FFmpeg transform path still need testing.
+Native testing confirmed channel selection, silence, short and long tones, and unequal-duration streams. The newer save-dialog, spectrogram header, Analysis menu, and resize preview changes have passed hosted CI; their native interaction still needs checking. Other platforms and the legacy FFmpeg transform path still need testing.
 
 ## 🚀 Have a Tinker
 
-**Development source only. There is no SpekSlice binary release yet.** The current development executable still carries inherited Spek-X branding.
+**Development source only. There is no SpekSlice binary release yet.** The development executable is named `spek`, but displays SpekSlice branding. A local-only macOS application bundle can be created after building; it requires the same installed Homebrew libraries and is not redistributable as a portable binary.
 
 On an Apple silicon Mac with Homebrew and Xcode Command Line Tools:
 

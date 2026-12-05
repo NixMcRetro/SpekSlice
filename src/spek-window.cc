@@ -58,7 +58,7 @@ SpekWindow::SpekWindow(int width, int height, const wxString& path, const wxStri
     wxFrame(NULL, -1, wxEmptyString, wxDefaultPosition, wxSize(width, height)),
     spectrogram(nullptr), path(path), pngpath(pngpath)
 {
-    this->description = _("Spek - Acoustic Spectrum Analyser");
+    this->description = _("SpekSlice - Acoustic Spectrum Analyser");
     SetTitle(this->description);
 
 #ifndef OS_OSX
@@ -126,26 +126,34 @@ SpekWindow::SpekWindow(int width, int height, const wxString& path, const wxStri
 
     SetMenuBar(menu);
 
+#ifdef OS_OSX
+    // Use wxWidgets' platform art instead of inherited resource-only PNGs.
+    // Explicit text labels keep actions discoverable in an unbundled build too.
+    wxToolBar *toolbar = CreateToolBar(wxTB_HORIZONTAL | wxTB_TEXT | wxNO_BORDER);
+    const wxArtID open_art = wxART_FILE_OPEN;
+    const wxArtID save_art = wxART_FILE_SAVE;
+    const wxArtID help_art = wxART_HELP;
+#else
     wxToolBar *toolbar = CreateToolBar();
-    toolbar->AddTool(
-        wxID_OPEN,
-        wxEmptyString,
-        wxArtProvider::GetBitmap(ART_OPEN, wxART_TOOLBAR),
-        menu_file_open->GetItemLabelText()
-    );
-    toolbar->AddTool(
-        wxID_SAVE,
-        wxEmptyString,
-        wxArtProvider::GetBitmap(ART_SAVE, wxART_TOOLBAR),
-        menu_file_save->GetItemLabelText()
-    );
+    const wxArtID open_art = ART_OPEN;
+    const wxArtID save_art = ART_SAVE;
+    const wxArtID help_art = ART_HELP;
+#endif
+#if wxCHECK_VERSION(3, 1, 6)
+    const auto artwork = [](const wxArtID& id) {
+        return wxArtProvider::GetBitmapBundle(id, wxART_TOOLBAR);
+    };
+#else
+    const auto artwork = [](const wxArtID& id) {
+        return wxArtProvider::GetBitmap(id, wxART_TOOLBAR);
+    };
+#endif
+    toolbar->AddTool(wxID_OPEN, _("Open"), artwork(open_art),
+        menu_file_open->GetItemLabelText());
+    toolbar->AddTool(wxID_SAVE, _("Save"), artwork(save_art),
+        menu_file_save->GetItemLabelText());
     toolbar->AddStretchableSpace();
-    toolbar->AddTool(
-        wxID_HELP,
-        wxEmptyString,
-        wxArtProvider::GetBitmap(ART_HELP, wxART_TOOLBAR),
-        _("Help")
-    );
+    toolbar->AddTool(wxID_HELP, _("Help"), artwork(help_art), _("Help"));
     toolbar->Realize();
 
     wxSizer *sizer = new wxBoxSizer(wxVERTICAL);
@@ -197,7 +205,7 @@ void SpekWindow::open(const wxString& path)
         this->path = path;
         wxString full_name = file_name.GetFullName();
         // TRANSLATORS: window title, %s is replaced with the file name
-        wxString title = wxString::Format(_("Spek - %s"), full_name.c_str());
+        wxString title = wxString::Format(_("SpekSlice - %s"), full_name.c_str());
         SetTitle(title);
 
         this->spectrogram->open(path, this->pngpath);
@@ -333,9 +341,7 @@ void SpekWindow::on_preferences(wxCommandEvent&)
 
 void SpekWindow::on_help(wxCommandEvent&)
 {
-    wxLaunchDefaultBrowser(
-        wxString::Format("https://github.com/MikeWang000000/spek-X/blob/v%s/MANUAL.md", PACKAGE_VERSION)
-    );
+    wxLaunchDefaultBrowser("https://github.com/NixMcRetro/SpekSlice/blob/main/docs/MANUAL.md");
 }
 
 void SpekWindow::on_about(wxCommandEvent&)
@@ -352,6 +358,7 @@ void SpekWindow::on_about(wxCommandEvent&)
     info.AddDeveloper("Jonathan Gonzalez V");
     info.AddDeveloper("Matteo Bini");
     info.AddDeveloper("Mike Wang");
+    info.AddDeveloper("Nix McRetro");
     info.AddDeveloper("Simon Ruderich");
     info.AddDeveloper("Stefan Kost");
     info.AddDeveloper("Thibault North");
@@ -362,15 +369,12 @@ void SpekWindow::on_about(wxCommandEvent&)
     if (translator != "translator-credits") {
         info.AddTranslator(translator);
     }
-    info.SetName("Spek-X");
+    info.SetName("SpekSlice");
     info.SetVersion(PACKAGE_VERSION);
     info.SetCopyright(_("Copyright (c) 2010-2013 Alexander Kojevnikov and contributors"));
-    info.SetDescription(this->description);
+    info.SetDescription(_("A modern acoustic spectrum analyser for Mac. A fresh slice of Spek."));
+    info.SetWebSite("https://github.com/NixMcRetro/SpekSlice", _("SpekSlice Website"));
 #ifdef OS_UNIX
-    info.SetWebSite(
-        wxString::Format("https://github.com/MikeWang000000/spek-X/blob/v%s/MANUAL.md", PACKAGE_VERSION),
-        _("Spek Website")
-    );
     info.SetIcon(wxArtProvider::GetIcon("spek", wxART_OTHER, wxSize(128, 128)));
 #endif
     wxAboutBox(info);

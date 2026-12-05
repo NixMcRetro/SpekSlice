@@ -1,6 +1,6 @@
 # 🎧 SpekSlice User Guide
 
-This guide covers the current development build. The executable is still named `spek` and displays inherited Spek-X branding. There is no SpekSlice binary release yet.
+This guide covers the current development build. The executable is named `spek` and displays SpekSlice branding. There is no SpekSlice binary release yet.
 
 ## Name
 
@@ -54,7 +54,7 @@ On macOS use the Command key instead of Ctrl.
 :   Show the preferences dialog.
 
 `F1`
-:   Open the inherited upstream online manual in the browser. This link will be updated during packaging and branding work.
+:   Open this SpekSlice user guide in the browser.
 
 `Shift-F1`
 :   Show the about dialog.

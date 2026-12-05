@@ -15,6 +15,12 @@ EXTRA_DIST = \
 	SECURITY.md \
 	docs \
 	README.md \
+	dist/osx/SpekSlice-Info.plist.in \
+	dist/osx/package-local.sh \
+	dist/osx/make-icon.py \
+	dist/osx/baseline.sh \
+	dist/osx/test-export.py \
+	dist/osx/README.md \
 	intltool-extract.in \
 	intltool-merge.in \
 	intltool-update.in \

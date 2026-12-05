@@ -1,13 +1,9 @@
-## Build Spek for macOS
+# macOS Development Packaging
 
-> **Inherited packaging instructions, not a verified SpekSlice release process.** For the current Apple silicon development build, see [BUILD.md](../../docs/BUILD.md). Packaging is planned for Phase 7.
+For current Apple silicon build instructions, see [BUILD.md](../../docs/BUILD.md).
 
-[[简体中文 Simplified Chinese]](./README-zh_CN.md)
+After a successful build, run `bash dist/osx/package-local.sh /path/to/build` with the printed build directory. The resulting `SpekSlice.app` is for local development only, requires installed Homebrew libraries, and is not a public binary release.
 
-Build steps:
-* Install [Homebrew](https://brew.sh).
-* Enter the project directory.
-* Install the dependencies: `./dist/osx/install_deps.sh`. This procedure will take some time. Your sudo password may be required.
-* Compile and bundle Spek: `./dist/osx/bundle.sh`.
+The inherited `bundle.sh`, `bundle_universal.sh`, `install_deps.sh`, `Info.plist.in`, and original artwork are preserved for historical reference. They are not a verified SpekSlice portable release process. See [release compliance](../../docs/THIRD-PARTY-NOTICES.md) before distributing any binary.
 
-You can modify `install_deps.sh` and `bundle.sh` as needed.
+[Historical Simplified Chinese build instructions](README-zh_CN.md).
