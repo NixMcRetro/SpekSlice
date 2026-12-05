@@ -55,6 +55,8 @@ enum class AudioError
     DECODER_NOT_STARTED,
     OUT_OF_MEMORY,
     INVALID_AUDIO_FRAME,
+    FFT_INIT_ERROR,
+    PIPELINE_INIT_ERROR,
 };
 
 inline bool operator!(AudioError error) {

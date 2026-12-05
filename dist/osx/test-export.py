@@ -40,7 +40,9 @@ def main():
         tone(source, 1000)
         tone(second, 7000)
         disguised.write_bytes(second.read_bytes())
-        originals = {p: p.read_bytes() for p in (source, second, disguised)}
+        invalid = root / "invalid.wav"
+        invalid.write_bytes(b"Not a valid audio recording.")
+        originals = {p: p.read_bytes() for p in (source, second, disguised, invalid)}
         hard = root / "hard.png"
         symbolic = root / "symbolic.png"
         dangling = root / "dangling.png"
@@ -48,9 +50,9 @@ def main():
         symbolic.symlink_to(source)
         dangling.symlink_to(root / "absent")
 
-        def run(destination, success, diagnostic=None):
+        def run(destination, success, diagnostic=None, input_file=source):
             completed = subprocess.run(
-                [str(executable), str(source), str(destination), "640", "480"],
+                [str(executable), str(input_file), str(destination), "640", "480"],
                 cwd=root, env=env, capture_output=True, timeout=40)
             output = (completed.stdout + completed.stderr).decode("utf-8", "replace")
             if success:
@@ -68,6 +70,9 @@ def main():
         check(symbolic.is_symlink() and dangling.is_symlink(), "symbolic links preserved")
         check(not (root / "absent").exists(), "dangling target not created")
         run(root / "missing" / "result.png", False, "Cannot save new PNG")
+        failed = root / "failed-analysis.png"
+        run(failed, False, "Cannot analyse audio", invalid)
+        check(not failed.exists(), "invalid input creates no PNG")
         run(result, True)
         png = result.read_bytes()
         check(png.startswith(b"\x89PNG\r\n\x1a\n"), "new output is a PNG")

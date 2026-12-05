@@ -29,6 +29,7 @@ private:
 
     void start();
     void stop();
+    void fail_analysis(const wxString& message);
 
     void create_palette();
 
@@ -62,6 +63,7 @@ private:
     enum palette palette;
     wxImage palette_image;
     wxImage image;
+    bool analysis_failed = false;
     int prev_width;
     int fft_bits;
     int urange;

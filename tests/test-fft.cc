@@ -306,8 +306,25 @@ static void test_fft_reuse()
     }
 }
 
+static void test_fft_invalid_size()
+{
+    FFT fft;
+    for (int bits : {-1, 0, 3, 16, 31, 100}) {
+        bool rejected = false;
+        try {
+            fft.create(bits);
+        } catch (const std::invalid_argument&) {
+            rejected = true;
+        }
+        test("invalid FFT exponent " + std::to_string(bits), true, rejected);
+    }
+    auto plan = fft.create(4);
+    test("valid FFT after rejection", 16, plan->get_input_size());
+}
+
 void test_fft()
 {
+    run("FFT size validation", test_fft_invalid_size);
     run("fft const", test_const);
     run("fft sine", test_sine);
     run("fft nyquist", test_nyquist);

@@ -1,6 +1,8 @@
 #include <wx/intl.h>
 
 #include <assert.h>
+#include <atomic>
+#include <new>
 #include <math.h>
 #include <pthread.h>
 #include <stdint.h>
@@ -11,7 +13,6 @@
 
 #include "spek-audio.h"
 #include "spek-fft.h"
-#include "spek-preferences.h"
 
 #include "spek-pipeline.h"
 #include "spek-window-function.h"
@@ -25,6 +26,7 @@ enum
 
 struct spek_pipeline
 {
+    std::atomic<AudioError> error{AudioError::OK};
     std::unique_ptr<AudioFile> file;
     std::unique_ptr<FFTPlan> fft;
     int stream;
@@ -35,8 +37,8 @@ struct spek_pipeline
     void *cb_data;
 
     float *coss; // Pre-computed cos table.
-    int nfft; // Size of the FFT transform.
-    int input_size;
+    int nfft = 0; // Size of the FFT transform.
+    int input_size = 0;
     int input_pos;
     float *input;
     float *output;
@@ -70,10 +72,12 @@ struct spek_pipeline * spek_pipeline_open(
     enum window_function window_function,
     int samples,
     spek_pipeline_cb cb,
-    void *cb_data
+    void *cb_data,
+    void *(*allocate)(size_t, size_t)
 )
 {
-    spek_pipeline *p = new spek_pipeline();
+    spek_pipeline *p = new (std::nothrow) spek_pipeline();
+    if (!p) return nullptr;
     p->file = std::move(file);
     p->fft = std::move(fft);
     p->stream = stream;
@@ -93,22 +97,51 @@ struct spek_pipeline * spek_pipeline_open(
     p->has_worker_mutex = false;
     p->has_worker_cond = false;
 
-    if (!p->file->get_error()) {
-        p->nfft = p->fft->get_input_size();
-        p->coss = (float*)malloc(p->nfft * sizeof(float));
-        fill_window_cosines(p->coss, p->nfft);
-        p->input_size = p->nfft * (NFFT * 2 + 1);
-        p->input = (float*)malloc(p->input_size * sizeof(float));
-        p->output = (float*)malloc(p->fft->get_output_size() * sizeof(float));
+    if (!p->file) {
+        p->error = AudioError::OUT_OF_MEMORY;
+    } else if (!!p->file->get_error()) {
+        // Keep the original decoder error and avoid unnecessary allocations.
+        return p;
+    } else if (!p->fft) {
+        p->error = AudioError::FFT_INIT_ERROR;
+    } else if (samples <= 0 || window_function < WINDOW_HANN ||
+               window_function >= WINDOW_COUNT || !cb || !allocate) {
+        p->error = AudioError::INVALID_ANALYSIS_SIZE;
+    } else {
         p->file->start(channel, samples);
+        if (!!p->file->get_error()) return p;
+        p->nfft = p->fft->get_input_size();
+        p->input_size = p->nfft * (NFFT * 2 + 1);
+        // Zero the ring before the first window: short leading intervals
+        // must not include uninitialised heap samples.
+        p->coss = static_cast<float*>(allocate(p->nfft, sizeof(float)));
+        if (p->coss) {
+            p->input = static_cast<float*>(allocate(p->input_size, sizeof(float)));
+        }
+        if (p->input) {
+            p->output = static_cast<float*>(allocate(p->fft->get_output_size(), sizeof(float)));
+        }
+        if (!p->coss || !p->input || !p->output) {
+            p->error = AudioError::OUT_OF_MEMORY;
+        } else {
+            fill_window_cosines(p->coss, p->nfft);
+        }
     }
 
     return p;
 }
 
+AudioError spek_pipeline_error(const struct spek_pipeline *p)
+{
+    if (!p) return AudioError::OUT_OF_MEMORY;
+    const auto error = p->error.load();
+    if (!!error) return error;
+    return p->file ? p->file->get_error() : AudioError::OUT_OF_MEMORY;
+}
+
 void spek_pipeline_start(struct spek_pipeline *p)
 {
-    if (!!p->file->get_error()) {
+    if (!!spek_pipeline_error(p) || p->has_reader_thread) {
         return;
     }
 
@@ -117,18 +150,21 @@ void spek_pipeline_start(struct spek_pipeline *p)
     p->quit = false;
 
     p->has_reader_mutex = !pthread_mutex_init(&p->reader_mutex, NULL);
-    p->has_reader_cond = !pthread_cond_init(&p->reader_cond, NULL);
-    p->has_worker_mutex = !pthread_mutex_init(&p->worker_mutex, NULL);
-    p->has_worker_cond = !pthread_cond_init(&p->worker_cond, NULL);
+    p->has_reader_cond = p->has_reader_mutex && !pthread_cond_init(&p->reader_cond, NULL);
+    p->has_worker_mutex = p->has_reader_cond && !pthread_mutex_init(&p->worker_mutex, NULL);
+    p->has_worker_cond = p->has_worker_mutex && !pthread_cond_init(&p->worker_cond, NULL);
 
-    p->has_reader_thread = !pthread_create(&p->reader_thread, NULL, &reader_func, p);
+    p->has_reader_thread = p->has_worker_cond &&
+        !pthread_create(&p->reader_thread, NULL, &reader_func, p);
     if (!p->has_reader_thread) {
-        spek_pipeline_close(p);
+        // The caller owns the pipeline, including partially initialised state.
+        p->error = AudioError::PIPELINE_INIT_ERROR;
     }
 }
 
 void spek_pipeline_close(struct spek_pipeline *p)
 {
+    if (!p) return;
     if (p->has_reader_thread) {
         p->quit = true;
         pthread_join(p->reader_thread, NULL);
@@ -168,8 +204,11 @@ void spek_pipeline_close(struct spek_pipeline *p)
     delete p;
 }
 
-std::string spek_pipeline_desc(const struct spek_pipeline *pipeline)
+std::string spek_pipeline_desc(const struct spek_pipeline *pipeline, bool detailed)
 {
+    if (!pipeline || !pipeline->file) {
+        return std::string(wxString(_("Not enough memory")).utf8_str());
+    }
     std::vector<std::string> items;
 
     if (!pipeline->file->get_codec_name().empty()) {
@@ -207,11 +246,8 @@ std::string spek_pipeline_desc(const struct spek_pipeline *pipeline)
         ));
     }
 
-    // Checking prefs can probably be solved differently.
-    SpekPreferences& prefs = SpekPreferences::get();
-
-    if(prefs.get_show_detailed_description()) {
-        if (pipeline->file->get_error() == AudioError::OK) {
+    if (detailed) {
+        if (spek_pipeline_error(pipeline) == AudioError::OK) {
             items.push_back(std::string(wxString::Format(wxT("W:%i"), pipeline->nfft).utf8_str()));
 
             std::string window_function_name;
@@ -243,7 +279,7 @@ std::string spek_pipeline_desc(const struct spek_pipeline *pipeline)
     }
 
     wxString error;
-    switch (pipeline->file->get_error()) {
+    switch (spek_pipeline_error(pipeline)) {
     case AudioError::CANNOT_OPEN_FILE:
         error = _("Cannot open input file");
         break;
@@ -283,6 +319,12 @@ std::string spek_pipeline_desc(const struct spek_pipeline *pipeline)
     case AudioError::INVALID_AUDIO_FRAME:
         error = _("Invalid decoded audio frame");
         break;
+    case AudioError::FFT_INIT_ERROR:
+        error = _("Cannot initialise FFT");
+        break;
+    case AudioError::PIPELINE_INIT_ERROR:
+        error = _("Cannot initialise analysis pipeline");
+        break;
     case AudioError::OK:
         break;
     }
@@ -290,6 +332,8 @@ std::string spek_pipeline_desc(const struct spek_pipeline *pipeline)
     auto error_string = std::string(error.utf8_str());
     if (desc.empty()) {
         desc = error_string;
+    } else if (!error_string.empty()) {
+        desc = std::string(wxString::Format(_("%s: %s"), error_string.c_str(), desc.c_str()).utf8_str());
     } else if (pipeline->stream < pipeline->file->get_streams() && pipeline->file->get_streams() != 1) {
         desc = std::string(
             wxString::Format(
@@ -299,11 +343,6 @@ std::string spek_pipeline_desc(const struct spek_pipeline *pipeline)
                 pipeline->stream + 1, pipeline->file->get_streams(), desc.c_str()
             ).utf8_str()
         );
-    } else if (!error_string.empty()) {
-        desc = std::string(
-            // TRANSLATORS: first %s is the error message, second %s is stream description.
-            wxString::Format(_("%s: %s"), error_string.c_str(), desc.c_str()).utf8_str()
-        );
     }
 
     return desc;
@@ -311,22 +350,22 @@ std::string spek_pipeline_desc(const struct spek_pipeline *pipeline)
 
 int spek_pipeline_streams(const struct spek_pipeline *pipeline)
 {
-    return pipeline->file->get_streams();
+    return pipeline && pipeline->file ? pipeline->file->get_streams() : 0;
 }
 
 int spek_pipeline_channels(const struct spek_pipeline *pipeline)
 {
-    return pipeline->file->get_channels();
+    return pipeline && pipeline->file ? pipeline->file->get_channels() : 0;
 }
 
 double spek_pipeline_duration(const struct spek_pipeline *pipeline)
 {
-    return pipeline->file->get_duration();
+    return pipeline && pipeline->file ? pipeline->file->get_duration() : 0;
 }
 
 int spek_pipeline_sample_rate(const struct spek_pipeline *pipeline)
 {
-    return pipeline->file->get_sample_rate();
+    return pipeline && pipeline->file ? pipeline->file->get_sample_rate() : 0;
 }
 
 static void * reader_func(void *pp)
@@ -335,6 +374,8 @@ static void * reader_func(void *pp)
 
     p->has_worker_thread = !pthread_create(&p->worker_thread, NULL, &worker_func, p);
     if (!p->has_worker_thread) {
+        p->error = AudioError::PIPELINE_INIT_ERROR;
+        p->cb(p->fft->get_output_size(), -1, NULL, p->cb_data);
         return NULL;
     }
 
