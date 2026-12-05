@@ -13,6 +13,7 @@ extern "C" {
 #include "spek-audio-packet-pump.h"
 #include "spek-audio-frame.h"
 #include "spek-audio-timing.h"
+#include "spek-audio-cancellation.h"
 
 class AudioFileImpl : public AudioFile
 {
@@ -25,6 +26,7 @@ public:
     ~AudioFileImpl() override;
     void start(int channel, int samples) override;
     int read() override;
+    void cancel() noexcept override { cancellation.cancel(); }
 
     AudioError get_error() const override { return this->error.load(); }
     std::string get_codec_name() const override { return this->codec_name; }
@@ -55,6 +57,7 @@ private:
     int channel = 0;
     bool started = false;
 
+    AudioReadCancellation cancellation;
     AVPacket *packet;
     AVFrame *frame;
     AudioPacketPump packet_pump;
@@ -205,6 +208,10 @@ AudioFileImpl::AudioFileImpl(
     sample_rate(sample_rate),
     bits_per_sample(bits_per_sample), streams(streams), channels(channels), duration(duration)
 {
+    if (this->format_context) {
+        this->format_context->interrupt_callback.callback = AudioReadCancellation::interrupt;
+        this->format_context->interrupt_callback.opaque = &this->cancellation;
+    }
     this->packet = nullptr;
     this->frame = nullptr;
     if (!error) {
@@ -275,6 +282,10 @@ int AudioFileImpl::read()
         // Stop on error.
         return -1;
     }
+    if (this->cancellation.requested()) {
+        this->error = AudioError::DECODER_CANCELLED;
+        return -1;
+    }
     if (!this->started) {
         this->error = AudioError::DECODER_NOT_STARTED;
         return -1;
@@ -282,10 +293,16 @@ int AudioFileImpl::read()
 
     for (;;) {
         const int status = this->packet_pump.next(
-            [&] () { return avcodec_receive_frame(this->codec_context, this->frame); },
+            [&] () {
+                if (this->cancellation.requested()) return AVERROR_EXIT;
+                return avcodec_receive_frame(this->codec_context, this->frame);
+            },
             [&] () {
                 int ret;
-                while ((ret = av_read_frame(this->format_context, this->packet)) >= 0) {
+                for (;;) {
+                    if (this->cancellation.requested()) return AVERROR_EXIT;
+                    ret = av_read_frame(this->format_context, this->packet);
+                    if (ret < 0) break;
                     if (this->packet->stream_index == this->audio_stream) {
                         break;
                     }
@@ -294,10 +311,16 @@ int AudioFileImpl::read()
                 return ret;
             },
             [&] (bool drain) {
+                if (this->cancellation.requested()) return AVERROR_EXIT;
                 return avcodec_send_packet(this->codec_context, drain ? nullptr : this->packet);
             },
             [&] () { av_packet_unref(this->packet); }
         );
+        if (this->cancellation.requested()) {
+            av_frame_unref(this->frame);
+            this->error = AudioError::DECODER_CANCELLED;
+            return -1;
+        }
         if (status < 0) {
             this->error = AudioError::DECODER_READ_ERROR;
             return -1;
@@ -330,6 +353,11 @@ int AudioFileImpl::read()
         const auto format = static_cast<AVSampleFormat>(this->frame->format);
         const size_t first = av_sample_fmt_is_planar(format) ? 0 : this->channel;
         for (int sample = 0; sample < samples; ++sample) {
+            if ((sample & 1023) == 0 && this->cancellation.requested()) {
+                av_frame_unref(this->frame);
+                this->error = AudioError::DECODER_CANCELLED;
+                return -1;
+            }
             const size_t offset = static_cast<size_t>(sample) * stride + first;
             float value;
             switch (format) {

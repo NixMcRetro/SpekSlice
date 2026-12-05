@@ -3,6 +3,7 @@ noinst_LIBRARIES = libspek.a
 libspek_a_SOURCES = \
 	spek-audio.cc \
 	spek-audio.h \
+	spek-audio-cancellation.h \
 	spek-audio-frame.h \
 	spek-audio-timing.h \
 	spek-events.cc \

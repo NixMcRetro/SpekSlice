@@ -58,6 +58,7 @@ struct spek_pipeline
     bool has_worker_cond;
     bool worker_done;
     std::atomic<bool> quit{false};
+    int completed_columns = 0; // Read only after joining the worker.
 };
 
 // Forward declarations.
@@ -186,7 +187,10 @@ void spek_pipeline_start(struct spek_pipeline *p)
 
 void spek_pipeline_cancel(struct spek_pipeline *p)
 {
-    if (p) p->quit.store(true);
+    if (p) {
+        p->quit.store(true);
+        if (p->file) p->file->cancel();
+    }
 }
 
 void spek_pipeline_close(struct spek_pipeline *p)
@@ -352,6 +356,12 @@ std::string spek_pipeline_desc(const struct spek_pipeline *pipeline, bool detail
     case AudioError::PIPELINE_INIT_ERROR:
         error = _("Cannot initialise analysis pipeline");
         break;
+    case AudioError::DECODER_CANCELLED:
+        error = _("Analysis cancelled");
+        break;
+    case AudioError::NO_DECODED_AUDIO:
+        error = _("No decodable audio for analysis");
+        break;
     case AudioError::INVALID_AUDIO_TIMING:
         error = _("Invalid audio timing");
         break;
@@ -411,11 +421,17 @@ static void * reader_func(void *pp)
     }
 
     int pos = 0, prev_pos = 0;
-    int len;
+    int len = 0;
+    bool saw_audio = false;
     while (!p->quit.load() && (len = p->file->read()) > 0) {
+        saw_audio = true;
         if (p->quit.load()) break;
 
         const float *buffer = p->file->get_buffer();
+        if (!buffer) {
+            p->error = AudioError::DECODER_READ_ERROR;
+            break;
+        }
         while (len-- > 0 && !p->quit.load()) {
             p->input[pos] = *buffer++;
             pos = (pos + 1) % p->input_size;
@@ -437,6 +453,11 @@ static void * reader_func(void *pp)
     // Force the worker to quit.
     reader_sync(p, -1);
     pthread_join(p->worker_thread, NULL);
+
+    if (!p->quit.load() && !spek_pipeline_error(p)) {
+        if (len < 0) p->error = AudioError::DECODER_READ_ERROR;
+        else if (!saw_audio || p->completed_columns == 0) p->error = AudioError::NO_DECODED_AUDIO;
+    }
 
     // Only an uncancelled analysis produces a completion event.
     // A callback already in flight may finish before close joins this thread.
@@ -530,7 +551,10 @@ static void * worker_func(void *pp)
         tail = p->input_pos;
         pthread_mutex_unlock(&p->worker_mutex);
 
-        if (tail == -1) return NULL;
+        if (tail == -1) {
+            p->completed_columns = sample;
+            return NULL;
+        }
 
         // Never rewind head or the interval counters at batch boundaries.
         // The reader publishes an exclusive tail, so consume the last
