@@ -13,6 +13,7 @@
 #include "spek-preferences.h"
 #include "spek-ruler.h"
 #include "spek-utils.h"
+#include "spek-text-layout.h"
 
 #include "spek-spectrogram.h"
 
@@ -40,7 +41,6 @@ const int SpekSpectrogram::GAP = 10 * spek_platform_dpi_scale();
 const int SpekSpectrogram::RULER = 10 * spek_platform_dpi_scale();
 
 // Forward declarations.
-static wxString trim(wxDC& dc, const wxString& s, int length, bool trim_end);
 static int bits_to_bands(int bits);
 
 SpekSpectrogram::SpekSpectrogram(wxFrame *parent) :
@@ -371,59 +371,63 @@ void SpekSpectrogram::render(wxDC& dc)
     // Clean the background.
     dc.Clear();
 
-    // Spek version
+    // Reserve the version's measured width, not the palette margin.
+    // Screen drawing and PNG export share this exact layout.
+    const wxString package_name(PACKAGE_NAME);
     dc.SetFont(normal_bold_font);
-    wxString package_name(PACKAGE_NAME);
-    dc.DrawText(
-        package_name,
-        w - RPAD + GAP,
-        TPAD - 2 * GAP - normal_height - normal_height
-    );
-    int package_name_width = dc.GetTextExtent(package_name + " ").GetWidth();
+    const int package_name_width = dc.GetTextExtent(package_name + " ").GetWidth();
     dc.SetFont(small_font);
-    dc.DrawText(
-        PACKAGE_VERSION,
-        w - RPAD + GAP + package_name_width,
-        TPAD - 2 * GAP - normal_height - small_height
-    );
+    const int version_width = package_name_width + dc.GetTextExtent(PACKAGE_VERSION).GetWidth();
+    const auto header = spek_header_layout(w, LPAD, GAP, version_width);
+    const int title_y = GAP;
+    const int title_height = spek_max(large_height, spek_max(normal_height, small_height));
+    const int detail_y = title_y + title_height + GAP;
+    const int warning_y = detail_y + normal_height + GAP;
+    const bool has_warning = !this->duration_warning.IsEmpty() && !this->analysis_failed;
+    const int plot_top = spek_max(TPAD, has_warning ? warning_y + normal_height + GAP :
+        detail_y + normal_height + GAP);
+    const int plot_width = w - LPAD - RPAD;
+    const int plot_height = h - plot_top - BPAD;
 
-    if (this->image.IsOk() && this->image.GetWidth() > 1 && this->image.GetHeight() > 1 &&
-        w - LPAD - RPAD > 0 && h - TPAD - BPAD > 0) {
-        // Draw the spectrogram.
-        wxBitmap bmp(this->image.Scale(w - LPAD - RPAD, h - TPAD - BPAD));
-        dc.DrawBitmap(bmp, LPAD, TPAD);
-        if (!this->duration_warning.IsEmpty()) {
-            dc.SetFont(normal_font);
-            dc.SetTextBackground(*wxBLACK);
-            dc.SetBackgroundMode(wxSOLID);
-            dc.DrawText(trim(dc, this->duration_warning, w - LPAD - RPAD, true), LPAD, TPAD);
-            dc.SetBackgroundMode(wxTRANSPARENT);
-        }
+    auto fit = [&](const wxString& value, int width, SpekTextTrim mode) {
+        return spek_fit_text(value, width, mode, [&](const wxString& candidate) {
+            return dc.GetTextExtent(candidate).GetWidth();
+        });
+    };
+    if (header.show_version && title_y + title_height <= h) {
+        dc.SetFont(normal_bold_font);
+        dc.DrawText(package_name, header.version_x, title_y + title_height - normal_height);
+        dc.SetFont(small_font);
+        dc.DrawText(PACKAGE_VERSION, header.version_x + package_name_width,
+            title_y + title_height - small_height);
+    }
 
-        // File name.
-        // Checking prefs can probably be solved differently.
-        SpekPreferences& prefs = SpekPreferences::get();
-        wxString file_name = this->path;
-
-        if (prefs.get_hide_full_path()) {
-            wxFileName file_path(this->path);
-            file_name = file_path.GetFullName();
-        }
-
+    wxString file_name = this->path;
+    if (SpekPreferences::get().get_hide_full_path()) {
+        file_name = wxFileName(this->path).GetFullName();
+    }
+    if (title_y + title_height <= h) {
         dc.SetFont(large_font);
-        dc.DrawText(
-            trim(dc, file_name, w - LPAD - RPAD, false),
-            LPAD,
-            TPAD - 2 * GAP - normal_height - large_height
-        );
+        dc.DrawText(fit(file_name, header.title_width, SpekTextTrim::Middle), LPAD,
+            title_y + title_height - large_height);
+    }
+    dc.SetFont(normal_font);
+    if (detail_y + normal_height <= h) {
+        dc.DrawText(fit(this->desc, header.detail_width, SpekTextTrim::End), LPAD, detail_y);
+    }
+    if (has_warning && warning_y + normal_height <= h) {
+        dc.SetTextForeground(wxColour(255, 210, 120));
+        dc.DrawText(fit(this->duration_warning, header.detail_width, SpekTextTrim::End),
+            LPAD, warning_y);
+        dc.SetTextForeground(wxColour(255, 255, 255));
+    }
 
-        // File properties.
-        dc.SetFont(normal_font);
-        dc.DrawText(
-            trim(dc, this->desc, w - LPAD - RPAD, true),
-            LPAD,
-            TPAD - GAP - normal_height
-        );
+    if (plot_width <= 0 || plot_height <= 0) return;
+
+    if (this->image.IsOk() && this->image.GetWidth() > 1 && this->image.GetHeight() > 1) {
+        // The warning gets its own line above the plot, never over the data.
+        wxBitmap bmp(this->image.Scale(plot_width, plot_height));
+        dc.DrawBitmap(bmp, LPAD, plot_top);
 
         // Prepare to draw the rulers.
         dc.SetFont(small_font);
@@ -441,7 +445,7 @@ void SpekSpectrogram::render(wxDC& dc)
                 0,
                 (int)this->duration,
                 1.5,
-                (w - LPAD - RPAD) / this->duration,
+                (plot_width) / this->duration,
                 0.0,
                 time_formatter
                 );
@@ -454,7 +458,7 @@ void SpekSpectrogram::render(wxDC& dc)
             int freq_factors[] = {1000, 2000, 5000, 10000, 20000, 0};
             SpekRuler freq_ruler(
                 LPAD,
-                TPAD,
+                plot_top,
                 SpekRuler::LEFT,
                 // TRANSLATORS: keep "00" unchanged, it's used to calc the text width
                 _("00 kHz"),
@@ -462,7 +466,7 @@ void SpekSpectrogram::render(wxDC& dc)
                 0,
                 freq,
                 3.0,
-                (h - TPAD - BPAD) / (double)freq,
+                (plot_height) / (double)freq,
                 0.0,
                 freq_formatter
                 );
@@ -470,18 +474,13 @@ void SpekSpectrogram::render(wxDC& dc)
         }
     }
 
-    if (this->analysis_failed) {
-        dc.SetFont(normal_font);
-        dc.DrawText(trim(dc, this->desc, spek_max(1, w - LPAD - RPAD), true), LPAD, TPAD);
-    }
-
     // Border around the spectrogram.
-    dc.DrawRectangle(LPAD, TPAD, w - LPAD - RPAD, h - TPAD - BPAD);
+    dc.DrawRectangle(LPAD, plot_top, plot_width, plot_height);
 
     // The palette.
-    if (h - TPAD - BPAD > 0) {
-        wxBitmap bmp(this->palette_image.Scale(RULER, h - TPAD - BPAD + 1));
-        dc.DrawBitmap(bmp, w - RPAD + GAP, TPAD);
+    if (plot_height > 0) {
+        wxBitmap bmp(this->palette_image.Scale(RULER, plot_height + 1));
+        dc.DrawBitmap(bmp, w - RPAD + GAP, plot_top);
 
         // Prepare to draw the ruler.
         dc.SetFont(small_font);
@@ -490,7 +489,7 @@ void SpekSpectrogram::render(wxDC& dc)
         int density_factors[] = {1, 2, 5, 10, 20, 50, 0};
         SpekRuler density_ruler(
             w - RPAD + GAP + RULER,
-            TPAD,
+            plot_top,
             SpekRuler::RIGHT,
             // TRANSLATORS: keep "-00" unchanged, it's used to calc the text width
             _("-00 dB"),
@@ -498,8 +497,8 @@ void SpekSpectrogram::render(wxDC& dc)
             -this->urange,
             -this->lrange,
             3.0,
-            (h - TPAD - BPAD) / (double)(this->lrange - this->urange),
-            h - TPAD - BPAD,
+            (plot_height) / (double)(this->lrange - this->urange),
+            plot_height,
             density_formatter
         );
         density_ruler.draw(dc);
@@ -625,35 +624,6 @@ void SpekSpectrogram::create_palette()
 }
 
 // Trim `s` so that it fits into `length`.
-static wxString trim(wxDC& dc, const wxString& s, int length, bool trim_end)
-{
-    if (length <= 0) {
-        return wxEmptyString;
-    }
-
-    // Check if the entire string fits.
-    wxSize size = dc.GetTextExtent(s);
-    if (size.GetWidth() <= length) {
-        return s;
-    }
-
-    // Binary search FTW!
-    wxString fix("...");
-    int i = 0;
-    int k = s.length();
-    while (k - i > 1) {
-        int j = (i + k) / 2;
-        size = dc.GetTextExtent(trim_end ? s.substr(0, j) + fix : fix + s.substr(j));
-        if (trim_end != (size.GetWidth() > length)) {
-            i = j;
-        } else {
-            k = j;
-        }
-    }
-
-    return trim_end ? s.substr(0, i) + fix : fix + s.substr(k);
-}
-
 // TODO: test
 static int bits_to_bands(int bits) {
     return (1 << (bits - 1)) + 1;

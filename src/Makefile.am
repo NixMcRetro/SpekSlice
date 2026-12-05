@@ -17,6 +17,7 @@ libspek_a_SOURCES = \
 	spek-pipeline.h \
 	spek-utils.cc \
 	spek-utils.h \
+	spek-text-layout.h \
 	spek-window-function.h
 
 libspek_a_CPPFLAGS = \
