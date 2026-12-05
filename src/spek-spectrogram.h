@@ -14,6 +14,10 @@ class FFT;
 class SpekHaveSampleEvent;
 struct spek_pipeline;
 
+enum class SpekAnalysisControl {
+    Channel, Stream, FFTSize, Window, Palette, LowerRange, UpperRange
+};
+
 class SpekSpectrogram : public wxWindow
 {
 public:
@@ -21,9 +25,13 @@ public:
     ~SpekSpectrogram();
     void open(const wxString& path, const wxString& pngpath);
     bool save(const wxString& path);
+    wxString analysis_menu_label(SpekAnalysisControl control) const;
+    bool analysis_control_available(SpekAnalysisControl control) const;
+    void choose_analysis(SpekAnalysisControl control);
 
 private:
     void on_char(wxKeyEvent& evt);
+    void set_analysis_value(SpekAnalysisControl control, int value);
     void on_paint(wxPaintEvent& evt);
     void on_size(wxSizeEvent& evt);
     void on_have_sample(wxEvent& evt);

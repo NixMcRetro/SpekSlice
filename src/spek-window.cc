@@ -55,7 +55,8 @@ private:
 };
 
 SpekWindow::SpekWindow(int width, int height, const wxString& path, const wxString& pngpath) :
-    wxFrame(NULL, -1, wxEmptyString, wxDefaultPosition, wxSize(width, height)), path(path), pngpath(pngpath)
+    wxFrame(NULL, -1, wxEmptyString, wxDefaultPosition, wxSize(width, height)),
+    spectrogram(nullptr), path(path), pngpath(pngpath)
 {
     this->description = _("Spek - Acoustic Spectrum Analyser");
     SetTitle(this->description);
@@ -80,6 +81,39 @@ SpekWindow::SpekWindow(int width, int height, const wxString& path, const wxStri
     menu_edit_prefs->SetItemLabel(menu_edit_prefs->GetItemLabelText() + "\tCtrl-E");
     menu_edit->Append(menu_edit_prefs);
     menu->Append(menu_edit, _("&Edit"));
+
+    // Plain-letter shortcuts cycle values in the spectrogram; menu items
+    // offer a direct selection instead of taking those keys as accelerators.
+    wxMenu *menu_analysis = new wxMenu();
+    const SpekAnalysisControl controls[] = {
+        SpekAnalysisControl::Channel, SpekAnalysisControl::Stream,
+        SpekAnalysisControl::FFTSize, SpekAnalysisControl::Window,
+        SpekAnalysisControl::Palette, SpekAnalysisControl::LowerRange,
+        SpekAnalysisControl::UpperRange
+    };
+    const wxString labels[] = {
+        _("Channel... (C / Shift-C)"), _("Stream... (S / Shift-S)"),
+        _("FFT Size... (W / Shift-W)"), _("Window Function... (F / Shift-F)"),
+        _("Palette... (P / Shift-P)"), _("Lower Limit... (L / Shift-L)"),
+        _("Upper Limit... (U / Shift-U)")
+    };
+    for (size_t i = 0; i < sizeof(controls) / sizeof(controls[0]); ++i) {
+        if (i == 2 || i == 5) menu_analysis->AppendSeparator();
+        const auto control = controls[i];
+        const int id = menu_analysis->Append(wxID_ANY, labels[i])->GetId();
+        Bind(wxEVT_MENU, [this, control](wxCommandEvent&) {
+            if (spectrogram) {
+                spectrogram->choose_analysis(control);
+                spectrogram->SetFocus();
+            }
+        }, id);
+        Bind(wxEVT_UPDATE_UI, [this, control](wxUpdateUIEvent& event) {
+            if (!spectrogram) { event.Enable(false); return; }
+            event.Enable(spectrogram->analysis_control_available(control));
+            event.SetText(spectrogram->analysis_menu_label(control));
+        }, id);
+    }
+    menu->Append(menu_analysis, _("&Analysis"));
 
     wxMenu *menu_help = new wxMenu();
     wxMenuItem *menu_help_contents = new wxMenuItem(

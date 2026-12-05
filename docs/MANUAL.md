@@ -59,6 +59,12 @@ On macOS use the Command key instead of Ctrl.
 `Shift-F1`
 :   Show the about dialog.
 
+### Analysis Menu
+
+The Analysis menu displays the current channel, stream, FFT size, window function, colour palette, and dBFS display limits alongside their cycling shortcuts. Select an item to choose a specific value directly. Channel and stream choices are available when there is more than one; changing streams starts at channel 1. The shortcuts below work with the spectrogram focused, without Command or Ctrl.
+
+FFT means Fast Fourier Transform. It separates a short window of audio into frequencies. A smaller FFT window improves time resolution, while a larger window separates nearby frequencies more finely. The default is 2,048 samples; the choice dialog shows the nominal frequency-bin spacing for the current sample rate. Window functions affect spectral leakage and frequency resolution; Hann is the default. Changing any setting reanalyses the file without modifying it.
+
 ### Spectrogram
 
 `c`, `C`
