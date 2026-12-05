@@ -14,3 +14,11 @@ Run `python3 dist/osx/inventory-dependencies.py /path/to/SpekSlice.app/Contents/
 - Phase 8C: re-inventory staged bundle, test relocation, CLI exports and GUI launch with Homebrew unavailable, and test the minimum supported macOS on a separate clean machine or VM. An ad-hoc signature is not notarisation or public Gatekeeper acceptance.
 
 The existing local packaging path remains unchanged for local use. No public binary until complete corresponding-source, attribution, licence, signing, and validation gates are satisfied.
+
+## Phase 8A Hosted Findings
+
+PR #38 corrected push and PR logs both passed 2,077 assertions and recursive inventory: 31 images (one executable and 30 dylibs), 261 unique load edges (88 non-system), no unresolved references, all ARM64, all minimum macOS 26.0. Hosted FFmpeg 9.1 and wxWidgets 3.3.4 link a broader Homebrew closure, including OpenSSL, video encoders, and compression/image libraries. This is not a release compatibility floor or licence approval.
+
+## Phase 8B Private Staging Candidate
+
+`python3 dist/osx/package-portable.py /path/to/local/SpekSlice.app` stages a new private copy of the exact resolved Homebrew closure; no binary upload, installation, or redistribution. It records actual FFmpeg library configuration/licence, Homebrew receipts and formula metadata for later compliance review, rejects non-free FFmpeg, collisions and unsupported edges, copies hash-verified dylibs, rewrites load references to loader-relative paths, removes old runpaths, signs nested code before the app, and verifies the relocated closure and CLI export regression tests. Source application and original libraries are hash-checked. The minimum OS is taken from all staged images. Source/build/notice review remains mandatory before public redistribution. Build-host relocation is not a clean-Mac test. A narrower controlled source-built dependency set may be needed for older macOS or simpler distribution; no codec support is removed in this candidate.
