@@ -472,6 +472,8 @@ static void check_duration_mismatch()
 
 struct ThrowingCallbackState
 {
+    ThrowingCallbackState(int fail_at, bool allocation_failure)
+        : fail_at(fail_at), allocation_failure(allocation_failure) {}
     int fail_at;
     bool allocation_failure;
     int data_attempts = 0;
