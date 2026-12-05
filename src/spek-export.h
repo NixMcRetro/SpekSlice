@@ -17,7 +17,7 @@ inline bool spek_new_png_path(const wxString& path)
 
 inline bool spek_write_new_png(const wxString& path, const wxImage& image)
 {
-    if (!image.IsOk() || !spek_new_png_path(path)) {
+    if (!image.IsOk() || wxFileName(path).GetExt().CmpNoCase("png") != 0) {
         return false;
     }
     wxLogNull quiet;

@@ -22,7 +22,7 @@ static void check_export()
 {
     wxLogNull quiet;
     const wxString temp = wxFileName::CreateTempFileName("spekslice-export-");
-    const bool ready = !temp.empty() && wxRemoveFile(temp) && wxFileName::Mkdir(temp);
+    const bool ready = !temp.empty() && wxRemoveFile(temp) && wxFileName::Mkdir(temp, 0700);
     test("private disposable export directory", true, ready);
     if (!ready) return;
     const wxString root = temp + wxFileName::GetPathSeparator();
@@ -38,6 +38,11 @@ static void check_export()
         wxImage::AddHandler(new wxPNGHandler);
         wxImage image(2, 2);
         image.SetRGB(wxRect(0, 0, 2, 2), 20, 40, 60);
+        test("preflight rejects existing destination", false, spek_new_png_path(other));
+        test("preflight rejects audio suffix", false, spek_new_png_path(root + "new.wav"));
+        test("preflight accepts new PNG", true, spek_new_png_path(fresh));
+        test("invalid image rejected", false, spek_write_new_png(root + "invalid.png", wxImage()));
+        test("invalid image creates no file", false, wxFileName::Exists(root + "invalid.png"));
         test("non-PNG output rejected", false, spek_write_new_png(root + "new.wav", image));
         test("no non-PNG output created", false, wxFileName::Exists(root + "new.wav"));
         test("source output rejected", false, spek_write_new_png(audio, image));
