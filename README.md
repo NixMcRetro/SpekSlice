@@ -1,88 +1,83 @@
-# SpekSlice
+# 🎧 SpekSlice
 
 **A fresh slice of Spek.**
 
-SpekSlice is an independent, GPLv3-derived continuation of Spek-X, with macOS 27 and Apple Silicon as the primary development targets. Accuracy and stability come first. This project is in establishment; no SpekSlice release or macOS 27 verification is available yet.
+Ever wondered what's hiding in an audio file? SpekSlice turns sound into colour, so you can peek at the frequencies hiding inside your music, recordings, and assorted digital noise. A filename might say 320 kbps, but the spectrogram may have other ideas!
 
-- [Project checkpoint](PROJECT.md)
-- [Heritage and provenance](HERITAGE.md)
-- [Credits](CREDITS.md)
-- [Licence](LICENSE) and [inherited notices](LICENCE.md)
-- [Third-party release compliance](THIRD-PARTY-NOTICES.md)
+[![macOS ARM64 CI](https://github.com/NixMcRetro/SpekSlice/actions/workflows/ci.yml/badge.svg?branch=main&event=push)](https://github.com/NixMcRetro/SpekSlice/actions/workflows/ci.yml)
+[![Licence: GPLv3](https://img.shields.io/badge/licence-GPLv3-blue.svg)](LICENSE)
+![Apple silicon](https://img.shields.io/badge/macOS-Apple%20silicon-555555)
+![Status](https://img.shields.io/badge/status-in%20development-orange)
 
-The upstream Spek-X README follows for historical reference. Its binaries and version numbers are upstream, not SpekSlice releases.
+🛠️ [**Build From Source**](dist/osx/BASELINE.md) | 🧭 [**Roadmap**](PROJECT.md) | 🐛 [**Report an Issue**](https://github.com/NixMcRetro/SpekSlice/issues)
 
----
+## ✨ What's Inside?
 
-# Spek-X
+| | |
+| --- | --- |
+| 🌈 **Spectrograms** | See how frequencies and their levels change over time |
+| 🎵 **Audio Decoding** | Open WAV, FLAC, MP3, and other supported formats through FFmpeg |
+| 🎚️ **Channel Selection** | Inspect individual audio channels, rather than accidentally analysing the same one twice |
+| 📐 **Window Functions** | Hann, Hamming, and Blackman-Harris for spectral analysis |
+| 🔬 **FFT Accuracy** | Double-precision modern RDFT, corrected Nyquist handling, and independent reference tests |
+| 🖼️ **Image Export** | Save a spectrogram as a PNG |
+| 🍎 **Apple Silicon** | Native ARM64 development builds on macOS |
 
-[![CI](https://github.com/MikeWang000000/spek-X/actions/workflows/ci.yml/badge.svg?branch=main&event=push)](https://github.com/MikeWang000000/spek-X/actions/workflows/ci.yml)
+A spectrogram can reveal suspicious frequency cut-offs and other interesting patterns. It cannot, by itself, tell you the complete encoding history of a file or prove that a recording is lossless.
 
-[[简体中文 Simplified Chinese]](./README-zh_CN.md)
+## 🍎 Small App, Plenty of Maths
 
-Spek-X (IPA: /spɛks/) is a fork of [Spek-alternative](https://github.com/withmorten/spek-alternative), which is originally derived from [Spek](https://github.com/alexkay/spek).
+SpekSlice is an independent continuation of Spek-X, with Apple silicon and modern macOS as the primary development targets. The idea is to get the maths right before adding more buttons to press.
 
-Spek is an acoustic spectrum analyser written in C and C++. It uses FFmpeg
-libraries for audio decoding and wxWidgets for the GUI.
+| Verified Environment | Result |
+| --- | --- |
+| macOS 26.7.2, ARM64, hosted CI | 879 regression assertions passed at Phase 5 |
+| macOS 27.2.1, M5 MacBook Air | Phase 2 native build, 504 assertions, and GUI smoke checks passed |
 
-Spek is available on *BSD, GNU/Linux, Windows and macOS.
+The newer changes have passed hosted tests, but haven't yet had a fresh macOS 27 GUI test. Other platforms and the legacy FFmpeg transform path still need testing.
 
-Find out more about Spek on its website: <http://spek.cc/>
+## 🚀 Have a Tinker
 
-<img src="./data/spek-screenshot.png" height="500">
+**Development source only. There is no SpekSlice binary release yet.** The current development executable still carries inherited Spek-X branding.
 
-## Spek-X 0.9.4 - 2025/2/6
+On an Apple silicon Mac with Homebrew and Xcode Command Line Tools:
 
-### Sources / Packages
+```sh
+git clone https://github.com/NixMcRetro/SpekSlice.git
+cd SpekSlice
+brew install autoconf automake libtool gettext intltool pkgconf ffmpeg wxwidgets
+bash dist/osx/baseline.sh
+```
 
-Category                             | Download link
--------------------------------------|----------------
-Source tarball                       | [v0.9.4.tar.gz](https://github.com/MikeWang000000/spek-X/archive/v0.9.4.tar.gz)
-Windows (x64)                        | [spek-x-0.9.4-windows-x86_64.zip](https://github.com/MikeWang000000/spek-X/releases/download/v0.9.4/spek-x-0.9.4-windows-x86_64.zip)
-Windows (Arm64)                      | [spek-x-0.9.4-windows-aarch64.zip](https://github.com/MikeWang000000/spek-X/releases/download/v0.9.4/spek-x-0.9.4-windows-aarch64.zip)
-macOS (Universal)                    | [spek-x-0.9.4-macos-universal.tgz](https://github.com/MikeWang000000/spek-X/releases/download/v0.9.4/spek-x-0.9.4-macos-universal.tgz)
-Debian packages (deb-multimedia.org) | [spek-x-dmo/](https://deb-multimedia.org/pool/main/s/spek-x-dmo/)
+The script prints the path to the built executable and runs the regression suite. See the [development build guide](dist/osx/BASELINE.md) for details, including the optional build directory setting.
 
-### New Features And Enhancements
+## 🧭 What's Next?
 
-Spek-X 0.9.4 Updates:
- * Upgrade to FFmpeg 7.1.
- * Replace deprecated FFmpeg APIs.
- * macOS version is now distributed as a Universal Binary.
- * Windows Arm64 version is now compiled with FFmpeg assembly optimizations.
+- ✅ Preserve the original history, licences, and contributor credits.
+- ✅ Establish a native Apple silicon baseline.
+- ✅ Correct FFT precision, channel selection, and Blackman-Harris window calculations.
+- ✅ Check the modern FFT against independent mathematical references.
+- 🔧 Improve decoder and application stability.
+- 📦 Prepare native macOS packaging, branding, and release compliance.
+- 🎛️ Explore selective interface and analysis improvements.
 
-Spek-X 0.9.3 Updates:
- * Upgrade to FFmpeg 6.0.
- * Add support for 32-bit FLAC audio.
+## 📚 The Useful Bits
 
-Spek-X 0.9.2 Updates:
- * Support switching between audio channels.
- * Remove 'check for updates' feature.
- * Fix possible memory leaks.
+- [Development build guide](dist/osx/BASELINE.md) - get it running
+- [Manual](MANUAL.md) - inherited controls and usage
+- [Changelog](CHANGELOG.md) - what's changed in SpekSlice
+- [Project checkpoint](PROJECT.md) - current development and roadmap
+- [Contributing](CONTRIBUTING.md) - fixes, tests, and new ideas
+- [Security](SECURITY.md) - reporting security issues
+- [Original Spek-X README](README-SPEK-X.md) - historical upstream documentation and packages
+- [简体中文 (Spek-X documentation)](README-zh_CN.md) - inherited documentation, not a SpekSlice release guide
 
-Spek-X 0.9.1 Updates:
- * Fix m4a and ogg decoding problems.
- * Fix crashes.
+## ❤️ Source and Credits
 
-Spek-X 0.9.0 Updates, since 0.8.2:
- * Apple Silicon binary is available now.
- * Windows Arm64 binary is available now.
- * FFmpeg is updated to 5.0+
- * wxWidgets is updated to 3.0+
- * Add Command line support for saving spectrograms.
- * Add high-DPI support, fixing clipped text issues. 
- * Add Windows MSYS2 build methods.
- * Single exe file for Windows now.
- * Improved translations in Simplified Chinese, Traditional Chinese and French.
- * Suppress wxWidgets warning pop-ups.
- * Improve file associations on Linux.
- * Crash fixes.
+SpekSlice is maintained by Nix McRetro and builds on the work of Alexander Kojevnikov and the original Spek contributors, withmorten and Spek-alternative, Mike Wang and Spek-X, and the wider community. Thanks to Safari77, headdirt, and hannesbraun for the upstream corrections and investigations that informed this work.
 
-### Build Instructions
+The project uses [FFmpeg](https://ffmpeg.org/) and [wxWidgets](https://www.wxwidgets.org/). See the [heritage](HERITAGE.md), [full credits](CREDITS.md), [licence](LICENSE), [inherited notices](LICENCE.md), and [third-party release compliance](THIRD-PARTY-NOTICES.md). The original Git history and licence grants are preserved.
 
-[Windows](./dist/win/README.md) | [macOS](./dist/osx/README.md) | [Linux and other Unix-like systems](./INSTALL.md#building-from-the-git-repository)
+SpekSlice is free software under the inherited GNU GPLv3 terms, including applicable later-version grants. It is not an official Spek or Spek-X release.
 
-### Dependencies
-
- * wxWidgets >= 3.0
- * FFmpeg >= 5.0
+**Happy spekking! 🎶**
