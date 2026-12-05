@@ -1,6 +1,6 @@
 # Apple Silicon Development Baseline
 
-This is an unbundled development build, not a public release. It retains upstream Spek-X branding and the baseline analysis engine with proposed FFT accuracy corrections. Homebrew versions may change; the log records actual versions for comparison. A macOS 26 CI pass does not establish macOS 27 runtime compatibility.
+This is an unbundled development build, not a public release. It retains upstream Spek-X branding and the baseline analysis engine with validated FFT accuracy corrections. Homebrew versions may change; the log records actual versions for comparison. Phase 2 was also built and exercised on an M5 Mac running macOS 27.2.1; later changes have been validated in hosted macOS 26 CI, not yet in a fresh macOS 27 GUI test.
 
 ## Prerequisites
 
@@ -27,4 +27,4 @@ The current CI is deliberately limited to a single standard Apple Silicon macOS 
 
 ## Known Outstanding Issues
 
-The proposed modern FFmpeg double-precision RDFT and Nyquist correction must pass the inherited tests and new Nyquist regression tests. Channel selection, Blackman-Harris window, decoding and thread safety require separate fixes and regression tests. Public binary distribution requires the release checklist in THIRD-PARTY-NOTICES.md.
+The modern FFmpeg double-precision RDFT and Nyquist correction, interleaved channel selection, and Blackman-Harris harmonic period correction have passed the expanded regression suite. Phase 5 passed 879 assertions, including independent direct DFT reference tests. Legacy FFmpeg, decoder error handling, planar audio with more than eight channels, allocation failures, and thread safety remain outstanding. Public binary distribution requires the release checklist in THIRD-PARTY-NOTICES.md.

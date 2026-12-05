@@ -4,10 +4,18 @@ SpekSlice is derived from Spek-X, Spek-alternative, and the original Spek. The o
 
 ## Project Lineage
 
-- Alexander Kojevnikov and the original Spek contributors — creation and development of Spek.
-- withmorten and Spek-alternative contributors — continuation and maintenance.
-- Mike Wang and Spek-X contributors — modernisation, dependency updates, and architecture support.
-- NixMcRetro — SpekSlice maintenance.
+- Alexander Kojevnikov and the original Spek contributors - creation and development of Spek.
+- withmorten and Spek-alternative contributors - continuation and maintenance.
+- Mike Wang and Spek-X contributors - modernisation, dependency updates, and architecture support.
+- NixMcRetro - SpekSlice maintenance.
+
+## Accuracy Improvements
+
+- hannesbraun - modern RDFT layout investigation ([original Spek PR #338](https://github.com/alexkay/spek/pull/338)).
+- Sami Farin (Safari77) - interleaved audio channel correction ([original Spek PR #321](https://github.com/alexkay/spek/pull/321)).
+- headdirt - Blackman-Harris harmonic period correction ([original Spek PR #346](https://github.com/alexkay/spek/pull/346)).
+
+See the import ledger in [HERITAGE.md](HERITAGE.md) for the original commit references and SpekSlice changes.
 
 ## Artwork and Translations
 
