@@ -124,6 +124,14 @@ struct spek_pipeline * spek_pipeline_open(
             p->error = AudioError::INVALID_AUDIO_TIMING;
             return p;
         }
+        if (p->file->get_error_base() <= 0 ||
+            p->file->get_error_per_interval() < 0 ||
+            p->file->get_error_per_interval() >= p->file->get_error_base() ||
+            p->file->get_frames_per_interval() < 0 ||
+            p->file->get_frames_per_interval() == std::numeric_limits<int64_t>::max()) {
+            p->error = AudioError::INVALID_AUDIO_TIMING;
+            return p;
+        }
         p->nfft = p->fft->get_input_size();
         p->input_size = p->nfft * (NFFT * 2 + 1);
         // Zero the ring before the first window: short leading intervals
@@ -460,9 +468,54 @@ static void * worker_func(void *pp)
     int64_t num_fft = 0;
     int64_t acc_error = 0;
     int head = 0, tail = 0;
-    int prev_head = 0;
 
-    memset(p->output, 0, sizeof(float) * p->fft->get_output_size());
+    const int64_t base = p->file->get_error_base();
+    const int64_t remainder = p->file->get_error_per_interval();
+    const int64_t whole = p->file->get_frames_per_interval();
+    // Floor boundaries: the sum of the first k interval lengths is
+    // floor(k * (whole + remainder/base)), without multiplying k.
+    auto next_interval = [&]() -> int64_t {
+        if (acc_error >= base - remainder) {
+            acc_error -= base - remainder;
+            return whole + 1;
+        }
+        acc_error += remainder;
+        return whole;
+    };
+    int64_t interval = next_interval();
+
+    const int bands = p->fft->get_output_size();
+    memset(p->output, 0, sizeof(float) * bands);
+
+    auto transform = [&]() {
+        // head is the next unread frame; the trailing window ends just
+        // before it. The ring retains N frames of history across batches.
+        for (int i = 0; i < p->nfft; ++i) {
+            float val = p->input[(p->input_size + head - p->nfft + i) % p->input_size];
+            val *= get_window(p->window_function, i, p->coss, p->nfft);
+            p->fft->set_input(i, val);
+        }
+        p->fft->execute();
+        ++num_fft;
+        for (int i = 0; i < bands; ++i) {
+            p->output[i] += p->fft->get_output(i);
+        }
+    };
+    auto emit = [&]() {
+        // Retain the inherited dB-domain averaging of complete transforms.
+        // A shorter interval (including zero new frames) uses one trailing
+        // window, padded with zeros before the beginning of the stream.
+        if (num_fft == 0) transform();
+        for (int i = 0; i < bands; ++i) {
+            p->output[i] /= num_fft;
+        }
+        if (p->quit.load()) return;
+        p->cb(bands, sample++, p->output, p->cb_data);
+        memset(p->output, 0, sizeof(float) * bands);
+        frames = 0;
+        num_fft = 0;
+        interval = next_interval();
+    };
 
     while (true) {
         pthread_mutex_lock(&p->reader_mutex);
@@ -477,63 +530,24 @@ static void * worker_func(void *pp)
         tail = p->input_pos;
         pthread_mutex_unlock(&p->worker_mutex);
 
-        if (tail == -1) {
-            return NULL;
-        }
+        if (tail == -1) return NULL;
 
-        // Stay in the handshake on cancellation until the reader sends -1.
-        // Exiting early would leave reader_sync waiting forever.
-        while (!p->quit.load()) {
+        // Never rewind head or the interval counters at batch boundaries.
+        // The reader publishes an exclusive tail, so consume the last
+        // available frame too. Keep the shutdown handshake on cancellation.
+        while (!p->quit.load() && sample < p->samples) {
+            if (interval == 0) {
+                emit();
+                continue;
+            }
+            if (head == tail) break;
             head = (head + 1) % p->input_size;
-            if (head == tail) {
-                head = prev_head;
-                break;
-            }
-            frames++;
-
-            // If we have enough frames for an FFT or we have
-            // all frames required for the interval run and FFT.
-            bool int_full =
-                acc_error < p->file->get_error_base() &&
-                frames == p->file->get_frames_per_interval();
-            bool int_over =
-                acc_error >= p->file->get_error_base() &&
-                frames == 1 + p->file->get_frames_per_interval();
-
-            if (frames % p->nfft == 0 || ((int_full || int_over) && num_fft == 0)) {
-                prev_head = head;
-                for (int i = 0; i < p->nfft; i++) {
-                    float val = p->input[(p->input_size + head - p->nfft + i) % p->input_size];
-                    val *= get_window(p->window_function, i, p->coss, p->nfft);
-                    p->fft->set_input(i, val);
-                }
-                p->fft->execute();
-                num_fft++;
-                for (int i = 0; i < p->fft->get_output_size(); i++) {
-                    p->output[i] += p->fft->get_output(i);
-                }
-            }
-
-            // Do we have the FFTs for one interval?
-            if (int_full || int_over) {
-                if (int_over) {
-                    acc_error -= p->file->get_error_base();
-                } else {
-                    acc_error += p->file->get_error_per_interval();
-                }
-
-                for (int i = 0; i < p->fft->get_output_size(); i++) {
-                    p->output[i] /= num_fft;
-                }
-
-                if (sample == p->samples) break;
-                if (p->quit.load()) break;
-                p->cb(p->fft->get_output_size(), sample++, p->output, p->cb_data);
-
-                memset(p->output, 0, sizeof(float) * p->fft->get_output_size());
-                frames = 0;
-                num_fft = 0;
-            }
+            ++frames;
+            if (frames % p->nfft == 0) transform();
+            if (frames == interval) emit();
         }
+        // Once all requested columns are complete, continue the reader
+        // handshake without reanalysing data beyond the requested duration.
+        if (sample == p->samples) head = tail;
     }
 }
