@@ -186,6 +186,98 @@ static void test_invalid_start()
     }
 }
 
+// Test file-level robustness without assuming every demuxer reports
+// truncated input as an error. A complete PCM prefix must stay intact.
+static void test_malformed_inputs()
+{
+    Audio audio;
+    const char *bad[] = {"malformed-empty.wav", "malformed-header.wav",
+        "malformed-text.bin", "no-audio.srt"};
+    for (const auto name : bad) {
+        run(name, [&] () {
+            auto file = audio.open(std::string(SAMPLES_DIR "/") + name, 0);
+            const auto error = file->get_error();
+            test("reject input without audio", true, !!error);
+            file->start(0, 1024);
+            test("preserve open error", true, !!error && file->get_error() == error);
+            test("read rejected file", -1, file->read());
+            test("repeat rejected read", -1, file->read());
+        });
+    }
+
+    const char *truncated[] = {"truncated-stereo.wav", "truncated-stereo-tail.wav"};
+    for (const auto name : truncated) {
+        run(name, [&] () {
+            auto file = audio.open(std::string(SAMPLES_DIR "/") + name, 0);
+            test("open partial PCM", AudioError::OK, file->get_error());
+            if (!!file->get_error()) {
+                return;
+            }
+            test("stereo channels", 2, file->get_channels());
+            if (file->get_channels() != 2) {
+                return;
+            }
+            file->start(1, 1024);
+            test("start partial PCM", AudioError::OK, file->get_error());
+            int total = 0;
+            int len = 0;
+            bool matches = true;
+            // The file declares 96 frames but contains 48 complete frames.
+            // Bound the loop and never inspect data beyond the real prefix.
+            constexpr double pi = 3.14159265358979323846;
+            for (int calls = 0; calls < 100; ++calls) {
+                len = file->read();
+                if (len <= 0) {
+                    break;
+                }
+                if (len > 48 - total || !file->get_buffer()) {
+                    matches = false;
+                    break;
+                }
+                for (int i = 0; i < len; ++i) {
+                    const double expected = std::round(12000.0 *
+                        std::sin(2.0 * pi * 7 * ((total + i) % 48) / 48.0)) / 32767.0;
+                    const double actual = file->get_buffer()[i];
+                    matches = matches && std::isfinite(actual) &&
+                        std::abs(actual - expected) <= 1e-5;
+                }
+                total += len;
+            }
+            test("no invented samples", true, matches && total <= 48);
+            // A decoder may reject an incomplete final PCM frame; do not
+            // prescribe identical salvage behaviour across FFmpeg versions.
+            if (std::string(name) == "truncated-stereo.wav") {
+                test("complete prefix", 48, total);
+            } else {
+                test("partial frame bounded", true, total >= 0 && total <= 48);
+            }
+            test("terminal read", true, len == 0 || len == -1);
+            test("stable terminal read", true, len <= 0 && file->read() == len);
+        });
+    }
+
+    // Repeat normal open/decode/destroy after malformed inputs.
+    for (int i = 0; i < 16; ++i) {
+        auto file = audio.open(SAMPLES_DIR "/channel-stereo.wav", 0);
+        test("recovery open", AudioError::OK, file->get_error());
+        if (!!file->get_error()) {
+            continue;
+        }
+        file->start(i % 2, 1024);
+        int total = 0;
+        int len = 0;
+        for (int calls = 0; calls < 100; ++calls) {
+            len = file->read();
+            if (len <= 0 || len > 96 - total) {
+                break;
+            }
+            total += len;
+        }
+        test("recovery count", 96, total);
+        test("recovery EOF", 0, len);
+    }
+}
+
 void test_audio()
 {
 #if LIBAVFORMAT_VERSION_MAJOR >= 62
@@ -258,6 +350,7 @@ void test_audio()
         {1, 2, 3, 4, 5, 6, 7, 8, 9, 10}); });
 
     run("invalid decoder start and recovery", test_invalid_start);
+    run("malformed and truncated inputs", test_malformed_inputs);
 
     Audio audio;
     for (const auto& item : files) {
