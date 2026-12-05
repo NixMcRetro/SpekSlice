@@ -1,5 +1,5 @@
 #!/bin/bash
-# Development build only: retain upstream branding; run baseline regression tests.
+# Development build only: run baseline regression tests.
 set -euo pipefail
 
 if [ "$(uname -s)" != Darwin ] || [ "$(uname -m)" != arm64 ]; then
@@ -10,7 +10,7 @@ command -v brew >/dev/null || { echo "Homebrew is required." >&2; exit 1; }
 xcode-select -p >/dev/null || { echo "Install Xcode Command Line Tools: xcode-select --install" >&2; exit 1; }
 for formula in autoconf automake libtool gettext intltool pkgconf ffmpeg wxwidgets; do
     brew list --versions "$formula" >/dev/null 2>&1 || {
-        echo "Missing dependency: $formula (see dist/osx/BASELINE.md)" >&2
+        echo "Missing dependency: $formula (see docs/BUILD.md)" >&2
         exit 1
     }
 done
@@ -60,6 +60,10 @@ fi
 if [ "${GITHUB_ACTIONS:-false}" = true ] || [ "${SPEKSLICE_TEST_EXPORT_APP:-0}" = 1 ]; then
     echo "=== Application export safety (synthetic fixtures only) ==="
     python3 "$root/dist/osx/test-export.py" "$build/src/spek"
+fi
+if [ "${GITHUB_ACTIONS:-false}" = true ] || [ "${SPEKSLICE_TEST_LOCAL_BUNDLE:-0}" = 1 ]; then
+    echo "=== Local macOS bundle smoke test (not for distribution) ==="
+    SPEKSLICE_BUNDLE_TEST_EXPORT=1 bash "$root/dist/osx/package-local.sh" "$build"
 fi
 echo "BASELINE BUILD: PASS"
 echo "Development executable: $build/src/spek"

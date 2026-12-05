@@ -37,6 +37,8 @@ IMPLEMENT_APP(Spek)
 
 bool Spek::OnInit()
 {
+    SetAppName("SpekSlice");
+    SetAppDisplayName("SpekSlice");
     wxLog::SetLogLevel(wxLOG_Error);
     wxInitAllImageHandlers();
     wxSocketBase::Initialize();
@@ -106,16 +108,13 @@ bool Spek::OnInit()
     }
     if (parser.Found("version")) {
         // TRANSLATORS: the %s is the package version.
-        wxPrintf(_("Spek version %s"), PACKAGE_VERSION);
+        wxPrintf(_("SpekSlice version %s"), PACKAGE_VERSION);
         wxPrintf("\n");
         this->quit = true;
         return true;
     }
     if (parser.GetParamCount()) {
         this->path = parser.GetParam();
-#ifdef OS_OSX
-        this->cmdcall = true;
-#endif
     }
     if (parser.GetParamCount() > 1) {
         wxString pngpath = parser.GetParam(1);
@@ -132,6 +131,10 @@ bool Spek::OnInit()
             return false;
         }
         this->pngpath = pngpath;
+#ifdef OS_OSX
+        // Finder events must not change an automatic CLI export's input.
+        this->cmdcall = true;
+#endif
         spek_export_exit_status = 1;
     }
     if (parser.GetParamCount() > 3) {
@@ -145,6 +148,12 @@ bool Spek::OnInit()
     }
 
     this->window = new SpekWindow(width, height, this->path, this->pngpath);
+#ifdef OS_OSX
+    this->window->Bind(wxEVT_DESTROY, [this](wxWindowDestroyEvent& event) {
+        if (event.GetEventObject() == this->window) this->window = nullptr;
+        event.Skip();
+    });
+#endif
     this->window->Show(true);
     SetTopWindow(this->window);
     return true;
@@ -163,7 +172,11 @@ int Spek::OnRun()
 #ifdef OS_OSX
 void Spek::MacOpenFiles(const wxArrayString& files)
 {
-    if (!this->cmdcall && files.GetCount() == 1) {
+    if (this->cmdcall || files.GetCount() != 1) return;
+    // Launch Services may deliver the first file before the window exists.
+    if (!this->window) {
+        this->path = files[0];
+    } else if (!this->window->IsBeingDeleted()) {
         this->window->open(files[0]);
     }
 }

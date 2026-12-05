@@ -19,4 +19,10 @@ The inherited project declares GNU GPLv3 in [LICENCE.md](../LICENCE.md); the com
 - Preserve required notices in the repository and app bundle, and mark modified works appropriately.
 - Verify licence compatibility and asset provenance. Resolve outstanding uncertainties before release.
 
-No binaries have been approved by this preliminary audit.
+## Local Development Bundle
+
+The local-only packaging script copies the SpekSlice executable, project licence and credits, and inherited licence notices. It generates a new original spectrogram-slice icon using `dist/osx/make-icon.py`; that source is retained under the project licence. It uses standard wxWidgets toolbar art on macOS rather than copying the inherited Dropline Neu! toolbar PNGs or Spek icon. Historical artwork and its attribution remain in Git and the source tree.
+
+The local app still links to installed Homebrew FFmpeg and wxWidgets libraries. The packaging script records direct Mach-O library dependencies; these are **not** a complete transitive inventory or a corresponding-source archive. A public binary requires a separately reviewed portable build, complete dependency/source inventory and applicable licence compliance, and signing/notarisation decisions. Do not reuse the historical bundler as a release approval.
+
+No binaries have been approved for public distribution by this preliminary audit.

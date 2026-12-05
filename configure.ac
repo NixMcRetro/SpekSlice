@@ -1,4 +1,4 @@
-AC_INIT([Spek-X],[0.9.4])
+AC_INIT([SpekSlice],[0.9.4])
 AC_CONFIG_SRCDIR([src/spek.cc])
 AC_CONFIG_HEADERS([config.h])
 AM_INIT_AUTOMAKE([1.11.1 foreign no-dist-gzip dist-xz serial-tests])
@@ -98,6 +98,7 @@ AC_CONFIG_FILES([
 	data/icons/48x48/Makefile
 	data/icons/scalable/Makefile
 	dist/osx/Info.plist
+	dist/osx/SpekSlice-Info.plist
 	dist/win/spek.wxs
 	man/Makefile
 	po/Makefile.in
