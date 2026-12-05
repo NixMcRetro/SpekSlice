@@ -244,7 +244,10 @@ void SpekSpectrogram::on_have_sample(wxEvent& event)
         return;
     }
 
-    // TODO: check image size, quit if wrong.
+    if (!this->pipeline || !this->image.IsOk() || !values || sample < 0 ||
+        sample >= this->image.GetWidth() || bands != this->image.GetHeight()) {
+        return;
+    }
     double range = this->urange - this->lrange;
     for (int y = 0; y < bands; y++) {
         double value = fmin(this->urange, fmax(this->lrange, values[y]));

@@ -19,6 +19,8 @@ enum window_function {
 
 typedef void (*spek_pipeline_cb)(int bands, int sample, float *values, void *cb_data);
 
+// Optional allocator must behave like calloc and return free-compatible memory.
+// It allows deterministic allocation-failure tests without exhausting RAM.
 struct spek_pipeline * spek_pipeline_open(
     std::unique_ptr<AudioFile> file,
     std::unique_ptr<FFTPlan> fft,

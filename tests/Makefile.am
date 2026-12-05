@@ -15,6 +15,7 @@ test_SOURCES = \
 	test-audio.cc \
 	test-export.cc \
 	test-fft.cc \
+	test-pipeline.cc \
 	test-utils.cc \
 	test.cc \
 	test.h

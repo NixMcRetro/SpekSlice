@@ -36,4 +36,5 @@ template<class T> void test(const std::string& message, const T& expected, const
 void test_audio();
 void test_export();
 void test_fft();
+void test_pipeline();
 void test_utils();
