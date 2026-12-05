@@ -54,6 +54,7 @@ SpekSpectrogram::SpekSpectrogram(wxFrame *parent) :
     fft(new FFT()),
     pipeline(NULL),
     completion_timer(this),
+    resize_timer(this),
     streams(0),
     stream(0),
     channels(0),
@@ -71,12 +72,13 @@ SpekSpectrogram::SpekSpectrogram(wxFrame *parent) :
 {
     this->create_palette();
 
-    SetBackgroundStyle(wxBG_STYLE_CUSTOM);
+    SetBackgroundStyle(wxBG_STYLE_PAINT);
     SetFocus();
 }
 
 SpekSpectrogram::~SpekSpectrogram()
 {
+    this->resize_timer.Stop();
     this->stop();
 }
 
@@ -95,7 +97,8 @@ void SpekSpectrogram::open(const wxString& path, const wxString& pngpath)
 
 bool SpekSpectrogram::save(const wxString& path)
 {
-    if (!this->analysis_complete || this->analysis_failed || !spek_new_png_path(path)) {
+    if (this->resize_pending || this->resize_preview.IsOk() ||
+        !this->analysis_complete || this->analysis_failed || !spek_new_png_path(path)) {
         return false;
     }
     wxSize size = GetClientSize();
@@ -313,13 +316,48 @@ void SpekSpectrogram::on_paint(wxPaintEvent&)
 
 void SpekSpectrogram::on_size(wxSizeEvent&)
 {
-    wxSize size = GetClientSize();
-    bool width_changed = this->prev_width != size.GetWidth();
+    const wxSize size = GetClientSize();
+    const bool width_changed = this->prev_width != size.GetWidth();
     this->prev_width = size.GetWidth();
-
-    if (width_changed) {
-        start();
+    if (width_changed && !this->path.IsEmpty()) {
+        // Keep automatic command-line PNG export on the existing immediate
+        // path: it must not finish at a stale initial window width.
+        if (!this->pngpath.IsEmpty()) {
+            start();
+        } else {
+            // A completed image is immutable. Keep its reference for the
+            // preview; subsequent Create() calls allocate a new image.
+            if (!this->resize_preview.IsOk() && this->analysis_complete &&
+                this->image.IsOk() && this->image.GetWidth() > 1) {
+                this->resize_preview = this->image;
+                this->resize_preview_warning = this->duration_warning;
+            }
+            this->resize_pending = true;
+            // Restart only once the stream of width events settles.
+            if (!this->resize_timer.StartOnce(180)) restart_after_resize();
+        }
     }
+    Refresh();
+}
+
+void SpekSpectrogram::restart_after_resize()
+{
+    if (!this->resize_pending) return;
+    // The old analysis may have completed while we waited for resizing.
+    if (!this->resize_preview.IsOk() && this->analysis_complete &&
+        this->image.IsOk() && this->image.GetWidth() > 1) {
+        this->resize_preview = this->image;
+        this->resize_preview_warning = this->duration_warning;
+    }
+    this->resize_pending = false;
+    start(true);
+    Refresh();
+}
+
+void SpekSpectrogram::clear_resize_preview()
+{
+    this->resize_preview.Destroy();
+    this->resize_preview_warning.clear();
 }
 
 void SpekSpectrogram::on_have_sample(wxEvent& event)
@@ -383,6 +421,10 @@ static wxString density_formatter(int unit)
 
 void SpekSpectrogram::on_completion_timer(wxTimerEvent& event)
 {
+    if (event.GetId() == this->resize_timer.GetId()) {
+        restart_after_resize();
+        return;
+    }
     if (event.GetId() != this->completion_timer.GetId()) {
         event.Skip();
         return;
@@ -432,6 +474,8 @@ void SpekSpectrogram::finish_analysis()
         }
     }
     this->stop();
+    // While another resize is pending, this result is still only a preview.
+    if (!this->resize_pending) clear_resize_preview();
     this->Refresh();
 
     if (!this->pngpath.IsEmpty()) {
@@ -494,10 +538,14 @@ void SpekSpectrogram::render(wxDC& dc)
     const int title_y = GAP;
     const int title_height = spek_max(large_height, spek_max(normal_height, small_height));
     const int detail_y = title_y + title_height + GAP;
-    const int warning_y = detail_y + normal_height + GAP;
-    const bool has_warning = !this->duration_warning.IsEmpty() && !this->analysis_failed;
+    const bool has_preview = this->resize_preview.IsOk();
+    const bool resizing = this->resize_pending || has_preview;
+    const int status_y = detail_y + normal_height + GAP;
+    const int warning_y = status_y + (resizing ? normal_height + GAP : 0);
+    const wxString warning = has_preview ? this->resize_preview_warning : this->duration_warning;
+    const bool has_warning = !warning.IsEmpty() && !this->analysis_failed;
     const int plot_top = spek_max(TPAD, has_warning ? warning_y + normal_height + GAP :
-        detail_y + normal_height + GAP);
+        warning_y);
     const int plot_width = w - LPAD - RPAD;
     const int plot_height = h - plot_top - BPAD;
 
@@ -527,18 +575,26 @@ void SpekSpectrogram::render(wxDC& dc)
     if (detail_y + normal_height <= h) {
         dc.DrawText(fit(this->desc, header.detail_width, SpekTextTrim::End), LPAD, detail_y);
     }
+    if (resizing && status_y + normal_height <= h) {
+        dc.SetTextForeground(wxColour(170, 210, 255));
+        dc.DrawText(fit(has_preview ? _("Resize preview - analysis updating") :
+            _("Resizing - analysis will update"), header.detail_width, SpekTextTrim::End),
+            LPAD, status_y);
+        dc.SetTextForeground(wxColour(255, 255, 255));
+    }
     if (has_warning && warning_y + normal_height <= h) {
         dc.SetTextForeground(wxColour(255, 210, 120));
-        dc.DrawText(fit(this->duration_warning, header.detail_width, SpekTextTrim::End),
+        dc.DrawText(fit(warning, header.detail_width, SpekTextTrim::End),
             LPAD, warning_y);
         dc.SetTextForeground(wxColour(255, 255, 255));
     }
 
     if (plot_width <= 0 || plot_height <= 0) return;
 
-    if (this->image.IsOk() && this->image.GetWidth() > 1 && this->image.GetHeight() > 1) {
+    const wxImage& display_image = has_preview ? this->resize_preview : this->image;
+    if (display_image.IsOk() && display_image.GetWidth() > 1 && display_image.GetHeight() > 1) {
         // The warning gets its own line above the plot, never over the data.
-        wxBitmap bmp(this->image.Scale(plot_width, plot_height));
+        wxBitmap bmp(display_image.Scale(plot_width, plot_height));
         dc.DrawBitmap(bmp, LPAD, plot_top);
 
         // Prepare to draw the rulers.
@@ -625,8 +681,11 @@ void SpekSpectrogram::pipeline_cb(int bands, int sample, float *values, void *cb
     wxQueueEvent(context->owner, new SpekHaveSampleEvent(bands, sample, values, context->generation));
 }
 
-void SpekSpectrogram::start()
+void SpekSpectrogram::start(bool retain_resize_preview)
 {
+    this->resize_timer.Stop();
+    this->resize_pending = false;
+    if (!retain_resize_preview) clear_resize_preview();
     if (this->path.IsEmpty()) {
         return;
     }
@@ -637,6 +696,7 @@ void SpekSpectrogram::start()
     // The number of bands is fixed, FFT results are very different for
     // different values but we need some consistency.
     wxSize size = GetClientSize();
+    this->prev_width = size.GetWidth();
     int samples = size.GetWidth() - LPAD - RPAD;
     this->analysis_complete = false;
     this->received_columns = 0;
@@ -694,6 +754,7 @@ void SpekSpectrogram::fail_analysis(const wxString& message)
 {
     this->analysis_complete = false;
     this->analysis_failed = true;
+    clear_resize_preview();
     this->desc = message;
     this->image.Destroy();
     this->Refresh();
