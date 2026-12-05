@@ -350,31 +350,53 @@ void SpekWindow::on_save(wxCommandEvent&)
     }
 
     const wxString stem = spek_png_stem(this->path, _("Untitled"));
-    const wxString suggested = spek_suggest_png_name(this->save_dir, stem);
+    wxString suggested = spek_suggest_png_name(this->save_dir, stem);
     if (suggested.IsEmpty()) {
         this->spectrogram->set_export_status(_("Cannot save PNG: No unused filename available"), true);
         return;
     }
 
-    wxFileDialog dlg(this, _("Save Spectrogram"), this->save_dir,
-        suggested, filters, wxFD_SAVE);
-    if (dlg.ShowModal() != wxID_OK) return;
+    for (;;) {
+        wxString requested;
+        {
+            wxFileDialog dlg(this, _("Save Spectrogram"), this->save_dir,
+                suggested, filters, wxFD_SAVE);
+            if (dlg.ShowModal() != wxID_OK) return;
+            this->save_dir = dlg.GetDirectory();
+            requested = dlg.GetPath();
+        }
 
-    this->save_dir = dlg.GetDirectory();
-    // A native Replace prompt may still appear if a user explicitly chooses
-    // an existing name. Even when confirmed, save a separate numbered file.
-    const wxString destination = spek_unused_png_path(dlg.GetPath());
-    if (destination.IsEmpty()) {
-        this->spectrogram->set_export_status(_("Cannot save PNG: No unused .png filename available"), true);
+        // A native Replace confirmation is not consent to use another name.
+        // Ask explicitly before saving to a different destination.
+        const wxString destination = spek_unused_png_path(requested);
+        if (destination.IsEmpty()) {
+            this->spectrogram->set_export_status(_("Cannot save PNG: No unused .png filename available"), true);
+            return;
+        }
+        if (destination != requested) {
+            wxMessageDialog confirm(this,
+                wxString::Format(_("The requested filename already exists:\n%s\n\nExisting files are never replaced. Save a separate copy as:\n%s"),
+                    wxFileName(requested).GetFullName().c_str(),
+                    wxFileName(destination).GetFullName().c_str()),
+                _("Save Spectrogram"), wxYES_NO | wxCANCEL | wxNO_DEFAULT | wxICON_INFORMATION);
+            confirm.SetYesNoCancelLabels(_("Save Copy"), _("Choose Another"), _("Cancel"));
+            const int answer = confirm.ShowModal();
+            if (answer == wxID_NO) {
+                suggested = wxFileName(destination).GetFullName();
+                continue;
+            }
+            if (answer != wxID_YES) return;
+        }
+
+        // Exclusive creation remains mandatory: a race or failed write is an
+        // error, not permission to overwrite or blindly retry a partial write.
+        if (!this->spectrogram->save(destination)) {
+            this->spectrogram->set_export_status(_("Cannot save PNG: Choose a new writable .png filename after analysis completes"), true);
+        } else {
+            this->spectrogram->set_export_status(
+                wxString::Format(_("PNG saved: %s"), wxFileName(destination).GetFullName().c_str()), false);
+        }
         return;
-    }
-    // Exclusive creation remains mandatory: a race or failed write is an
-    // error, not permission to overwrite or blindly retry a partial write.
-    if (!this->spectrogram->save(destination)) {
-        this->spectrogram->set_export_status(_("Cannot save PNG: Choose a new writable .png filename after analysis completes"), true);
-    } else {
-        this->spectrogram->set_export_status(
-            wxString::Format(_("PNG saved: %s"), wxFileName(destination).GetFullName().c_str()), false);
     }
 }
 
