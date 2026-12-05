@@ -16,7 +16,7 @@ Snapshot: 5 December 2026. This is a tracking register, not a promise to impleme
 
 - One row per upstream report or PR; group related requests without removing original authors or links.
 - Priority P0 = release blocker; P1 = stability/accuracy investigation; P2 = selective feature; P3 = untriaged or further evidence required.
-- A source PR author is not necessarily every commit author. Record exact source commits and original contributors before integration; pending entries are intentionally not guessed. Issue reporters receive credit, not code authorship.
+- A source PR author is not necessarily every commit author. PR head SHAs are snapshot references, not necessarily the exact imported patch commits. Record exact source commits and original contributors before integration; pending entries are intentionally not guessed. Issue reporters receive credit, not code authorship.
 - A GitHub repository-level licence classification is not a file-level licence audit. Do not import unverified code or assets. Preserve original Git history and notices, and link the exact patch/source commit and tests in the resolution.
 - No mass issue creation or upstream closure. Pending or partial is not fixed. Separate application-level validation from unit and hosted checks.
 - Prioritise P0 source protection, then Phase 6 stability, Phase 7 packaging, Phase 8 interaction, Phase 9 file management, Phase 10 analysis, Phase 11 export, and Phase 12 performance and compatibility.
@@ -96,7 +96,7 @@ The following related reports are consolidated for planning, not discarded.
 | [S67](https://github.com/alexkay/spek/issues/67) | Issue | hiqbal | Bit Rate for FLAC | Metadata and Bitrate | P2 | 10 | Pending review | N/A - report |
 | [S68](https://github.com/alexkay/spek/issues/68) | Issue | audiomuze | Ability to toggle auto-fitting time, frequency and spectral density rulers. | Help and Rulers | P2 | 7-8 | Pending review | N/A - report |
 | [S70](https://github.com/alexkay/spek/issues/70) | Issue | schnapper1920 | DTS-HD Master Audio | Codec Support | P2 | 6-12 | Pending review | N/A - report |
-| [S71](https://github.com/alexkay/spek/pull/71) | PR | PanderMusubi | implement scaling frequency with debuging, stuck at segfault | Frequency Range and Log Scale | P2 | 8 | Pending review | Pending exact commit review |
+| [S71](https://github.com/alexkay/spek/pull/71) | PR | PanderMusubi | implement scaling frequency with debuging, stuck at segfault | Frequency Range and Log Scale | P2 | 8 | Pending review | PR head `e4fac71b14ab42e0769e0df02402bf0fb7e85760`; patch attribution pending |
 | [S73](https://github.com/alexkay/spek/issues/73) | Issue | WeirDave | Colors and what they mean | Help and Rulers | P2 | 7-8 | Pending review | N/A - report |
 | [S75](https://github.com/alexkay/spek/issues/75) | Issue | duenni | Spek does not show in "Open with" context menu in OSX | Bug candidate - investigate | P1 | 6-7 / 12 | Pending review | N/A - report |
 | [S85](https://github.com/alexkay/spek/issues/85) | Issue | Doezer | Add a "Open with Spek" or "Decode with Spek" option for supported files | Drag-Drop and Associations | P2 | 7-9 | Pending review | N/A - report |
@@ -107,7 +107,7 @@ The following related reports are consolidated for planning, not discarded.
 | [S99](https://github.com/alexkay/spek/issues/99) | Issue | VioletGiraffe | Support for iso.wv images | Codec Support | P2 | 6-12 | Pending review | N/A - report |
 | [S101](https://github.com/alexkay/spek/issues/101) | Issue | jackyxinli | static/share library support | Pending assessment | P3 | TBD | Pending review | N/A - report |
 | [S103](https://github.com/alexkay/spek/issues/103) | Issue | sorinmisu | Be able to load two audio files  | Multi-File Comparison | P2 | 9 | Pending review | N/A - report |
-| [S105](https://github.com/alexkay/spek/pull/105) | PR | bernhardu | Add option to record from default microphone. | Pending assessment | P3 | TBD | Pending review | Pending exact commit review |
+| [S105](https://github.com/alexkay/spek/pull/105) | PR | bernhardu | Add option to record from default microphone. | Pending assessment | P3 | TBD | Pending review | PR head `f1921821d807ab42d80c55de4d24e3664e00d982`; patch attribution pending |
 | [S106](https://github.com/alexkay/spek/issues/106) | Issue | nevesnunes | Spectrogram's background not being painted | Bug candidate - investigate | P1 | 6-7 / 12 | Pending review | N/A - report |
 | [S110](https://github.com/alexkay/spek/issues/110) | Issue | lszommer1 | Overwrites file without warning! | Safety candidate; GUI/CLI | P0 | 6 | PR #12; validation pending | N/A - report |
 | [S113](https://github.com/alexkay/spek/issues/113) | Issue | jlbrad1984 | Can not view kHz menu | Bug candidate - investigate | P1 | 6-7 / 12 | Pending review | N/A - report |
@@ -117,7 +117,7 @@ The following related reports are consolidated for planning, not discarded.
 | [S131](https://github.com/alexkay/spek/issues/131) | Issue | Sonicpromo | Batch | Batch PNG | P2 | 11 | Pending review | N/A - report |
 | [S137](https://github.com/alexkay/spek/issues/137) | Issue | todehefa | aiff - The file contains no audio streams - ODD tags only | Bug candidate - investigate | P1 | 6-7 / 12 | Pending review | N/A - report |
 | [S144](https://github.com/alexkay/spek/issues/144) | Issue | todehefa | Open files in same window of SPEK | Multi-File Comparison | P2 | 9 | Pending review | N/A - report |
-| [S146](https://github.com/alexkay/spek/pull/146) | PR | Arlon1 | Minor improvements | Pending assessment | P3 | TBD | Pending review | Pending exact commit review |
+| [S146](https://github.com/alexkay/spek/pull/146) | PR | Arlon1 | Minor improvements | Pending assessment | P3 | TBD | Pending review | PR head `e784ce1c4162393c1cb90b35d2592ecc75150001`; patch attribution pending |
 | [S154](https://github.com/alexkay/spek/issues/154) | Issue | Chocolateiro | Incorrect spectrum with OPUS files | Bug candidate - investigate | P1 | 6-7 / 12 | Pending review | N/A - report |
 | [S158](https://github.com/alexkay/spek/issues/158) | Issue | campbellyamane | What codec is used to scrape the frequencies from the audio files? | Pending assessment | P3 | TBD | Pending review | N/A - report |
 | [S163](https://github.com/alexkay/spek/issues/163) | Issue | Fironet | Remembering last window size on re-launch | Window Geometry | P2 | 7 | Pending review | N/A - report |
@@ -142,8 +142,8 @@ The following related reports are consolidated for planning, not discarded.
 | [S250](https://github.com/alexkay/spek/issues/250) | Issue | Barough | [Req] Option to auto-save Spectrum analyser image | Batch PNG | P2 | 11 | Pending review | N/A - report |
 | [S259](https://github.com/alexkay/spek/issues/259) | Issue | Barough | [REQ] New options | Pending assessment | P3 | TBD | Pending review | N/A - report |
 | [S261](https://github.com/alexkay/spek/issues/261) | Issue | fleggios | Unreadable characters | Bug candidate - investigate | P1 | 6-7 / 12 | Pending review | N/A - report |
-| [S268](https://github.com/alexkay/spek/pull/268) | PR | sylikc | GitHub Action to automatically generate a ZIP with the files+MSI every push | Pending assessment | P3 | TBD | Pending review | Pending exact commit review |
-| [S271](https://github.com/alexkay/spek/pull/271) | PR | samuello1228 | GitHub Action to build for macOS | Covered or partial - verify | P3 | TBD | Pending review | Pending exact commit review |
+| [S268](https://github.com/alexkay/spek/pull/268) | PR | sylikc | GitHub Action to automatically generate a ZIP with the files+MSI every push | Pending assessment | P3 | TBD | Pending review | PR head `c6e264988306ce4fc0d065ae27c845b7a4b058cb`; patch attribution pending |
+| [S271](https://github.com/alexkay/spek/pull/271) | PR | samuello1228 | GitHub Action to build for macOS | Covered or partial - verify | P3 | TBD | Pending review | PR head `cf9a668b3a70598383effd5946e60f09ea091d2c`; patch attribution pending |
 | [S272](https://github.com/alexkay/spek/issues/272) | Issue | ghost | Change Default Window Size and Default Directory | Window Geometry | P2 | 7 | Pending review | N/A - report |
 | [S274](https://github.com/alexkay/spek/issues/274) | Issue | LudwigBau | There is no icon displayed to drag into application folder when installing on Mac  | Bug candidate - investigate | P1 | 6-7 / 12 | Pending review | N/A - report |
 | [S278](https://github.com/alexkay/spek/issues/278) | Issue | MaximusPanin | The path to the file | Pending assessment | P3 | TBD | Pending review | N/A - report |
@@ -178,8 +178,8 @@ The following related reports are consolidated for planning, not discarded.
 | [S319](https://github.com/alexkay/spek/issues/319) | Issue | JuliusNmn | Extract Frequency data directly from mp3 | Machine-Readable CLI | P2 | 11 | Pending review | N/A - report |
 | [S320](https://github.com/alexkay/spek/issues/320) | Issue | kikoreis | Command-line option to process batch of images | Batch PNG | P2 | 11 | Pending review | N/A - report |
 | [S321](https://github.com/alexkay/spek/pull/321) | PR | Safari77 | fix non-planar sample offset calculation | Phase 3 verified | Resolved | 3 | PR #3; 588/588, six pre-fix failures | 193a9b54f84fadb84e80199f78805b20455b0c74 |
-| [S322](https://github.com/alexkay/spek/pull/322) | PR | joshua-stone | Add a NEWS file for tracking major changes across versions | Covered or partial - verify | P3 | TBD | Pending review | Pending exact commit review |
-| [S323](https://github.com/alexkay/spek/pull/323) | PR | joshua-stone | Add metainfo file | Pending assessment | P3 | TBD | Pending review | Pending exact commit review |
+| [S322](https://github.com/alexkay/spek/pull/322) | PR | joshua-stone | Add a NEWS file for tracking major changes across versions | Covered or partial - verify | P3 | TBD | Pending review | PR head `c6395edcfebea14ffcb9a68b5ad6ba2771381b09`; patch attribution pending |
+| [S323](https://github.com/alexkay/spek/pull/323) | PR | joshua-stone | Add metainfo file | Pending assessment | P3 | TBD | Pending review | PR head `ca4d72cfc3221aadbade8f4cf2c947db4c1b6471`; patch attribution pending |
 | [S324](https://github.com/alexkay/spek/issues/324) | Issue | softnoiz | macOS 15.2 Sequoia malware check fails | Bug candidate - investigate | P1 | 6-7 / 12 | Pending review | N/A - report |
 | [S326](https://github.com/alexkay/spek/issues/326) | Issue | NostalgiaRealm | Spek Flatpak opens with locale warning | Pending assessment | P3 | TBD | Pending review | N/A - report |
 | [S327](https://github.com/alexkay/spek/issues/327) | Issue | seniordevel | "Open other locations" does not allow to open files on other drives | Bug candidate - investigate | P1 | 6-7 / 12 | Pending review | N/A - report |
@@ -187,11 +187,11 @@ The following related reports are consolidated for planning, not discarded.
 | [S329](https://github.com/alexkay/spek/issues/329) | Issue | HumbleDeer | Help / F1 links to broken page | Help and Rulers | P2 | 7-8 | Pending review | N/A - report |
 | [S331](https://github.com/alexkay/spek/issues/331) | Issue | K4sum1 | [Request] Add bitrate distrubition graph | Frequency Distribution | P2 | 10 | Pending review | N/A - report |
 | [S332](https://github.com/alexkay/spek/issues/332) | Issue | ahankins | Apple Silicon Support? | Covered or partial - verify | P3 | TBD | Pending review | N/A - report |
-| [S333](https://github.com/alexkay/spek/pull/333) | PR | bjornfor | Fix build with recent autotools | Build / packaging / translation review | P2 | 7 | Pending review | Pending exact commit review |
+| [S333](https://github.com/alexkay/spek/pull/333) | PR | bjornfor | Fix build with recent autotools | Build / packaging / translation review | P2 | 7 | Pending review | PR head `e20ce13a5305327b7dfec9303f1487520095f36d`; patch attribution pending |
 | [S334](https://github.com/alexkay/spek/issues/334) | Issue | Enissay | Provide a self-contained AppImage | Pending assessment | P3 | TBD | Pending review | N/A - report |
 | [S335](https://github.com/alexkay/spek/issues/335) | Issue | Cyborgscode | Build: 0.8.5 is no longer compatible to ffmpeg 7+ devel include layout | Pending assessment | P3 | TBD | Pending review | N/A - report |
 | [S336](https://github.com/alexkay/spek/issues/336) | Issue | Cyborgscode | Readme: RPMFusion has removed package long ago - pls remove obsolete links | Pending assessment | P3 | TBD | Pending review | N/A - report |
-| [S337](https://github.com/alexkay/spek/pull/337) | PR | hannesbraun | Add missing cstdint include | Pending assessment | P3 | TBD | Pending review | Pending exact commit review |
+| [S337](https://github.com/alexkay/spek/pull/337) | PR | hannesbraun | Add missing cstdint include | Pending assessment | P3 | TBD | Pending review | PR head `2627007c1b9eebe58431b8c455c2e9f2c1c8cee1`; patch attribution pending |
 | [S338](https://github.com/alexkay/spek/pull/338) | PR | hannesbraun | Fix compatibility with FFmpeg 8 | Adapted; modern RDFT only | Resolved | 2 | PR #2; 504/504; legacy path unvalidated | Pending exact upstream commit |
 | [S339](https://github.com/alexkay/spek/issues/339) | Issue | portablevampire | No longer working on Arch | Bug candidate - investigate | P1 | 6-7 / 12 | Pending review | N/A - report |
 | [S340](https://github.com/alexkay/spek/issues/340) | Issue | ThePowerTool | gettext--minor compile issue | Pending assessment | P3 | TBD | Pending review | N/A - report |
