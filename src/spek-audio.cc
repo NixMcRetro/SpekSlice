@@ -12,6 +12,7 @@ extern "C" {
 #include "spek-audio.h"
 #include "spek-audio-packet-pump.h"
 #include "spek-audio-frame.h"
+#include "spek-audio-timing.h"
 
 class AudioFileImpl : public AudioFile
 {
@@ -253,14 +254,18 @@ void AudioFileImpl::start(int channel, int samples)
         this->error = AudioError::INVALID_ANALYSIS_SIZE;
         return;
     }
-    this->channel = channel;
-
     AVStream *stream = this->format_context->streams[this->audio_stream];
-    int64_t rate = this->sample_rate * (int64_t)stream->time_base.num;
-    int64_t duration = (int64_t)(this->duration * stream->time_base.den / stream->time_base.num);
-    this->error_base = samples * (int64_t)stream->time_base.den;
-    this->frames_per_interval = av_rescale_rnd(duration, rate, this->error_base, AV_ROUND_DOWN);
-    this->error_per_interval = (duration * rate) % this->error_base;
+    AudioIntervals intervals;
+    const auto status = spek_audio_intervals(this->duration, this->sample_rate,
+        stream->time_base, samples, intervals);
+    if (!!status) {
+        this->error = status;
+        return;
+    }
+    this->channel = channel;
+    this->error_base = intervals.base;
+    this->frames_per_interval = intervals.frames;
+    this->error_per_interval = intervals.remainder;
     this->started = true;
 }
 

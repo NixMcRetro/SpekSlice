@@ -57,6 +57,7 @@ enum class AudioError
     INVALID_AUDIO_FRAME,
     FFT_INIT_ERROR,
     PIPELINE_INIT_ERROR,
+    INVALID_AUDIO_TIMING,
 };
 
 inline bool operator!(AudioError error) {
