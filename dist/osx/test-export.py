@@ -31,7 +31,7 @@ def main():
         raise SystemExit("Usage: python3 test-export.py /absolute/path/to/src/spek")
     executable = Path(sys.argv[1]).resolve(strict=True)
     with tempfile.TemporaryDirectory(prefix="spekslice-export-app-") as directory:
-        root = Path(directory)
+        root = Path(directory).resolve(strict=True)
         env = dict(os.environ, HOME=str(root), XDG_CONFIG_HOME=str(root / "config"))
         source = root / "source.wav"
         second = root / "second.wav"
@@ -58,9 +58,9 @@ def main():
             if success:
                 check(completed.returncode == 0, f"new export succeeded: {output}")
             else:
-                check(completed.returncode > 0, f"{destination.name}: rejected with nonzero status: {output}")
+                check(completed.returncode > 0, f"{Path(destination).name}: rejected with nonzero status: {output}")
                 if diagnostic:
-                    check(diagnostic in output, f"{destination.name}: expected diagnostic")
+                    check(diagnostic in output, f"{Path(destination).name}: expected diagnostic")
             for path, original in originals.items():
                 check(path.read_bytes() == original, f"{path.name} unchanged")
 
@@ -114,10 +114,16 @@ def main():
 
         alias = root / "audio alias.wav"
         alias.symlink_to(source)
+        alias_before = alias.lstat()
+        alias_target = os.readlink(alias)
         alias_output = root / "alias.png"
         run(alias_output, True, input_file=alias)
         check(alias_output.read_bytes().startswith(b"\x89PNG\r\n\x1a\n"), "symlink input exported")
-        check(alias.is_symlink() and alias.resolve() == source, "input symlink preserved")
+        check(alias.is_symlink() and os.readlink(alias) == alias_target
+              and alias.lstat().st_ino == alias_before.st_ino
+              and alias.lstat().st_dev == alias_before.st_dev
+              and alias.resolve(strict=True) == source.resolve(strict=True),
+              "input symlink preserved")
 
         missing = root / "missing 音楽.wav"
         broken_input = root / "broken input.wav"
