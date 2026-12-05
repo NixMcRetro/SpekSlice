@@ -30,3 +30,21 @@ subprocess.run([
     "-map_metadata", "-1", "-fflags", "+bitexact", "-flags:a", "+bitexact",
     str(ROOT / "channel-stereo.m4a"),
 ], check=True)
+
+# NUT supports lossless planar PCM with more than eight channels.
+# Write a temporary WAV, then preserve only the encoded planar fixture.
+import tempfile
+
+with tempfile.TemporaryDirectory() as directory:
+    source = Path(directory) / "ten.wav"
+    with wave.open(str(source), "wb") as out:
+        out.setparams((10, 2, 48000, 0, "NONE", "not compressed"))
+        out.writeframes(b"".join(
+            struct.pack("<h", round(12000 * math.sin(2 * math.pi * f * (i % 48) / 48)))
+            for i in range(96) for f in range(1, 11)
+        ))
+    subprocess.run([
+        "ffmpeg", "-hide_banner", "-loglevel", "error", "-y",
+        "-i", str(source), "-c:a", "pcm_s16le_planar", "-f", "nut",
+        str(ROOT / "channel-ten-planar.nut"),
+    ], check=True)
