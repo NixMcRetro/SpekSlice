@@ -276,7 +276,7 @@ void SpekWindow::on_save(wxCommandEvent&)
     if (dlg->ShowModal() == wxID_OK) {
         this->cur_dir = dlg->GetDirectory();
         if (!this->spectrogram->save(dlg->GetPath())) {
-            wxMessageBox(_("Cannot save spectrogram. Choose a new .png filename."),
+            wxMessageBox(_("Cannot save spectrogram. Wait for analysis to finish and choose a new .png filename."),
                 _("Save Spectrogram"), wxOK | wxICON_ERROR, this);
         }
     }

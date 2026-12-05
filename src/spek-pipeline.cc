@@ -13,6 +13,7 @@
 #include <vector>
 
 #include "spek-audio.h"
+#include "spek-audio-timing.h"
 #include "spek-fft.h"
 
 #include "spek-pipeline.h"
@@ -58,7 +59,9 @@ struct spek_pipeline
     bool has_worker_cond;
     bool worker_done;
     std::atomic<bool> quit{false};
-    int completed_columns = 0; // Read only after joining the worker.
+    SpekAnalysisResult result;
+    std::atomic<bool> result_ready{false};
+    bool finish_partial = false; // Published to worker with termination sentinel.
 };
 
 // Forward declarations.
@@ -133,6 +136,18 @@ struct spek_pipeline * spek_pipeline_open(
             p->error = AudioError::INVALID_AUDIO_TIMING;
             return p;
         }
+        const int64_t extra = av_rescale_rnd(p->file->get_error_per_interval(),
+            samples, p->file->get_error_base(), AV_ROUND_DOWN);
+        const int64_t whole = p->file->get_frames_per_interval();
+        if (extra < 0 || whole > (std::numeric_limits<int64_t>::max() - extra) / samples) {
+            p->error = AudioError::INVALID_AUDIO_TIMING;
+            return p;
+        }
+        p->result.expected_frames = whole * samples + extra;
+        if (p->result.expected_frames == 0) {
+            p->error = AudioError::NO_DURATION;
+            return p;
+        }
         p->nfft = p->fft->get_input_size();
         p->input_size = p->nfft * (NFFT * 2 + 1);
         // Zero the ring before the first window: short leading intervals
@@ -152,6 +167,13 @@ struct spek_pipeline * spek_pipeline_open(
     }
 
     return p;
+}
+
+bool spek_pipeline_result(const struct spek_pipeline *p, SpekAnalysisResult& result)
+{
+    if (!p || !p->result_ready.load()) return false;
+    result = p->result;
+    return true;
 }
 
 AudioError spek_pipeline_error(const struct spek_pipeline *p)
@@ -422,10 +444,14 @@ static void * reader_func(void *pp)
 
     int pos = 0, prev_pos = 0;
     int len = 0;
-    bool saw_audio = false;
+    int64_t decoded_frames = 0;
     while (!p->quit.load() && (len = p->file->read()) > 0) {
-        saw_audio = true;
         if (p->quit.load()) break;
+        if (decoded_frames > std::numeric_limits<int64_t>::max() - len) {
+            p->error = AudioError::INVALID_AUDIO_TIMING;
+            break;
+        }
+        decoded_frames += len;
 
         const float *buffer = p->file->get_buffer();
         if (!buffer) {
@@ -450,13 +476,18 @@ static void * reader_func(void *pp)
         reader_sync(p, pos);
     }
 
-    // Force the worker to quit.
+    // Finish a nonempty partial column only on clean EOF, not decoder failure.
+    p->finish_partial = !p->quit.load() && len == 0 && !spek_pipeline_error(p);
     reader_sync(p, -1);
     pthread_join(p->worker_thread, NULL);
 
     if (!p->quit.load() && !spek_pipeline_error(p)) {
         if (len < 0) p->error = AudioError::DECODER_READ_ERROR;
-        else if (!saw_audio || p->completed_columns == 0) p->error = AudioError::NO_DECODED_AUDIO;
+        else if (decoded_frames == 0 || p->result.completed_columns == 0) p->error = AudioError::NO_DECODED_AUDIO;
+        else {
+            p->result.decoded_frames = decoded_frames;
+            p->result_ready.store(true);
+        }
     }
 
     // Only an uncancelled analysis produces a completion event.
@@ -552,7 +583,10 @@ static void * worker_func(void *pp)
         pthread_mutex_unlock(&p->worker_mutex);
 
         if (tail == -1) {
-            p->completed_columns = sample;
+            if (p->finish_partial && !p->quit.load() && frames > 0 && sample < p->samples) {
+                emit();
+            }
+            p->result.completed_columns = sample;
             return NULL;
         }
 

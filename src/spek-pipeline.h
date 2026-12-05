@@ -1,6 +1,7 @@
 #pragma once
 
 #include <cstdlib>
+#include <cstdint>
 #include <memory>
 #include <string>
 
@@ -32,6 +33,16 @@ struct spek_pipeline * spek_pipeline_open(
     void *cb_data,
     void *(*allocate)(size_t, size_t) = std::calloc
 );
+
+struct SpekAnalysisResult
+{
+    int64_t expected_frames = 0;
+    int64_t decoded_frames = 0;
+    int completed_columns = 0;
+};
+
+// Available only after successful completion. Safe to query from the GUI.
+bool spek_pipeline_result(const struct spek_pipeline *pipeline, SpekAnalysisResult& result);
 
 AudioError spek_pipeline_error(const struct spek_pipeline *pipeline);
 void spek_pipeline_start(struct spek_pipeline *pipeline);

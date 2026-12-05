@@ -88,7 +88,7 @@ void SpekSpectrogram::open(const wxString& path, const wxString& pngpath)
 
 bool SpekSpectrogram::save(const wxString& path)
 {
-    if (this->analysis_failed || !spek_new_png_path(path)) {
+    if (!this->analysis_complete || this->analysis_failed || !spek_new_png_path(path)) {
         return false;
     }
     wxSize size = GetClientSize();
@@ -228,7 +228,25 @@ void SpekSpectrogram::on_have_sample(wxEvent& event)
             this->fail_analysis(message);
             return;
         }
+        SpekAnalysisResult result;
+        if (!spek_pipeline_result(this->pipeline, result)) {
+            this->stop();
+            this->fail_analysis(_("Analysis did not complete"));
+            return;
+        }
+        this->analysis_complete = true;
+        if (result.decoded_frames != result.expected_frames) {
+            const double seconds = static_cast<double>(result.decoded_frames) / this->sample_rate;
+            this->duration_warning = wxString::Format(
+                result.decoded_frames < result.expected_frames ?
+                    _("Shorter than duration estimate (%.3f s decoded)") :
+                    _("Longer than duration estimate (%.3f s decoded)"), seconds);
+            if (!this->pngpath.IsEmpty()) {
+                wxFprintf(stderr, _("Warning: %s\n"), this->duration_warning);
+            }
+        }
         this->stop();
+        this->Refresh();
 
         if (!this->pngpath.IsEmpty()) {
             const wxString output = this->pngpath;
@@ -338,6 +356,13 @@ void SpekSpectrogram::render(wxDC& dc)
         // Draw the spectrogram.
         wxBitmap bmp(this->image.Scale(w - LPAD - RPAD, h - TPAD - BPAD));
         dc.DrawBitmap(bmp, LPAD, TPAD);
+        if (!this->duration_warning.IsEmpty()) {
+            dc.SetFont(normal_font);
+            dc.SetTextBackground(*wxBLACK);
+            dc.SetBackgroundMode(wxSOLID);
+            dc.DrawText(trim(dc, this->duration_warning, w - LPAD - RPAD, true), LPAD, TPAD);
+            dc.SetBackgroundMode(wxTRANSPARENT);
+        }
 
         // File name.
         // Checking prefs can probably be solved differently.
@@ -466,6 +491,8 @@ void SpekSpectrogram::start()
     // different values but we need some consistency.
     wxSize size = GetClientSize();
     int samples = size.GetWidth() - LPAD - RPAD;
+    this->analysis_complete = false;
+    this->duration_warning.clear();
     if (samples > 0) {
         this->analysis_failed = false;
         try {
@@ -473,6 +500,9 @@ void SpekSpectrogram::start()
                 this->fail_analysis(_("Not enough memory"));
                 return;
             }
+            // Grey is reserved for columns not yet analysed (or not present).
+            // A decoded silent column is coloured by the selected palette.
+            this->image.SetRGB(wxRect(0, 0, this->image.GetWidth(), this->image.GetHeight()), 96, 96, 96);
             auto file = this->audio->open(std::string(this->path.utf8_str()), this->stream);
             // A failed audio open should retain its own error rather than
             // attempting an unnecessary FFT allocation.
@@ -507,6 +537,7 @@ void SpekSpectrogram::start()
 
 void SpekSpectrogram::fail_analysis(const wxString& message)
 {
+    this->analysis_complete = false;
     this->analysis_failed = true;
     this->desc = message;
     this->image.Destroy();
