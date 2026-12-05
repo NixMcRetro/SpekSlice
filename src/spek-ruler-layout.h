@@ -37,8 +37,8 @@ inline double spek_ruler_offset(int tick, int minimum, int maximum,
 }
 
 // Blend a dotted guide into a disposable display-sized RGB image, not the
-// stored analysis image. 12% white is deliberately subtle, including on
-// bright palettes; leave gaps and preserve the border.
+// stored analysis image. 25% white keeps the guide visible on Retina displays
+// while retaining spectral contrast; leave gaps and preserve the border.
 inline void spek_blend_frequency_row(unsigned char* rgb, int width, int height, int row)
 {
     if (!rgb || width <= 2 || row <= 0 || row >= height - 1) return;
@@ -46,6 +46,6 @@ inline void spek_blend_frequency_row(unsigned char* rgb, int width, int height, 
         if ((x - 1) % 6 >= 3) continue;
         auto* pixel = rgb + (static_cast<size_t>(row) * width + x) * 3;
         for (int c = 0; c < 3; ++c)
-            pixel[c] = static_cast<unsigned char>((88 * pixel[c] + 12 * 255 + 50) / 100);
+            pixel[c] = static_cast<unsigned char>((75 * pixel[c] + 25 * 255 + 50) / 100);
     }
 }
