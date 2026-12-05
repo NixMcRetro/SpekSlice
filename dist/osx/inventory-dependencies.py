@@ -13,7 +13,10 @@ LOADS = {"LC_LOAD_DYLIB", "LC_LOAD_WEAK_DYLIB", "LC_REEXPORT_DYLIB",
          "LC_LOAD_UPWARD_DYLIB", "LC_LAZY_LOAD_DYLIB"}
 
 def run(*args):
-    return subprocess.check_output(args, text=True, stderr=subprocess.STDOUT).strip()
+    try:
+        return subprocess.check_output(args, text=True, stderr=subprocess.STDOUT).strip()
+    except subprocess.CalledProcessError as exc:
+        raise RuntimeError(f"Command failed ({exc.returncode}): {args!r}\n{exc.output}") from exc
 
 def parse_commands(raw):
     result = {"loads": [], "rpaths": [], "id": None, "minos": None, "platform": None}
@@ -65,6 +68,7 @@ def resolve(name, loader, executable, rpaths):
         return "unresolved", []
     found = []
     for candidate in candidates:
+        candidate = os.path.normpath(candidate)
         if system_path(candidate):
             resolved = os.path.normpath(candidate)
         elif Path(candidate).is_file():
@@ -103,12 +107,12 @@ def inventory(executable):
         if len(seen) > 10000:
             raise RuntimeError("dependency context limit exceeded")
         if str(path) not in images:
-            run("/usr/bin/lipo", "-verify_arch", "arm64", str(path))
+            run("/usr/bin/lipo", str(path), "-verify_arch", "arm64")
             data = parse_commands(run("/usr/bin/otool", "-arch", "arm64", "-l", str(path)))
             if not data["minos"] or not data["loads"]:
                 problems.append({"image": str(path), "reason": "missing minimum OS or load commands"})
             data.update(path=str(path), sha256=digest(path),
-                        architectures=run("/usr/bin/lipo", "-archs", str(path)))
+                        architectures=run("/usr/bin/lipo", str(path), "-archs"))
             images[str(path)] = data
         data = images[str(path)]
         # Use the current image's runpaths before inherited runpaths; do not
@@ -165,6 +169,7 @@ Load command 4
         (b / "lib.dylib").touch()
         assert resolve("@rpath/lib.dylib", loader, loader, (str(a), str(b)))[0] == "ambiguous"
         assert resolve("/usr/lib/libSystem.B.dylib", loader, loader, ())[0] == "system"
+        assert resolve("/usr/lib/../../nonexistent-test.dylib", loader, loader, ())[0] == "unresolved"
     print("DEPENDENCY INVENTORY SELF-TEST: PASS")
 
 def main():
