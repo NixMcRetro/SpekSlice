@@ -1,6 +1,6 @@
 # SpekSlice Roadmap
 
-Updated 5 December 2026. Phases 1-6 engine work complete; Phase 7C native acceptance pending, Phase 7D upstream evidence review underway. Phase 8A portable dependency inventory is next; later feature families retain their historical planning numbers until explicitly rescheduled.
+Updated 5 December 2026. Phases 1-6 engine work complete; Phase 7 interface changes merged. Phase 8A inventory and 8B private portable staging merged. Phase 8C native automated acceptance passed; final GUI and independent portability remain pending. Later feature families retain their historical planning numbers.
 
 ## Scope
 
@@ -13,6 +13,10 @@ Forked from Spek-X at `780e2042d8e669cd4ce2f568e2170454ed635f80`. See HERITAGE.m
 ## Current Alpha Checkpoint
 
 SpekSlice 0.1.0-alpha is merged; PRs #25-31 cover header, Analysis controls, resize preview, local bundle, unified status, modifier symbols and offline keyboard help. Latest PR #31 passed 1,571 assertions and both standalone and bundled export tests. Earlier native M5 builds and screenshots validate local launch, alpha branding, long-path layout and spectral output; the final Phase 7C native batch and fixture checksum remain pending. See the [Phase 7D upstream evidence review](UPSTREAM.md#phase-7d-evidence-review---5-december-2026) for scoped bug dispositions and targeted fixture work. The local bundle is not portable. No public release or upstream issue closure.
+
+## Phase 8C-8E Release Preparation
+
+The exact native candidate at `f72e9a1e95d6494784bde33b34429b189d26d806` is retained: 2,076 assertions, 30 packaged libraries, and seven original fixture hashes passed as recorded in the handover. Hosted count 2,077 includes one CI-only assertion. Complete the existing native GUI checklist, then independent clean-Mac testing, dependency licence and corresponding-source review, distribution trust decisions, and alpha preparation. No public release, no version change, and no unnecessary native rebuild. See [release evidence](RELEASE-EVIDENCE.md).
 
 ## Historical Work Queue
 

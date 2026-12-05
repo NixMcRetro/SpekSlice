@@ -26,3 +26,7 @@ The local-only packaging script copies the SpekSlice executable, project licence
 The local app still links to installed Homebrew FFmpeg and wxWidgets libraries. The packaging script records direct Mach-O library dependencies; these are **not** a complete transitive inventory or a corresponding-source archive. A public binary requires a separately reviewed portable build, complete dependency/source inventory and applicable licence compliance, and signing/notarisation decisions. Do not reuse the historical bundler as a release approval.
 
 No binaries have been approved for public distribution by this preliminary audit.
+
+## Phase 8D - Actual Private Candidate
+
+The Phase 8C native candidate has 30 bundled dylibs in addition to the application executable. The historical notices above are not a complete list of those libraries. The actual candidate's inventory, FFmpeg linked-library configuration, formula metadata, and installation receipts are required before completing the component-level review. Follow the [release evidence register](RELEASE-EVIDENCE.md); do not infer a licence from a library name or use the current Homebrew formula as proof of an older bottle's exact source. No binary distribution approval is implied.

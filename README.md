@@ -31,21 +31,21 @@ SpekSlice is an independent continuation of Spek-X, with Apple silicon and moder
 
 | Verified Environment | Result |
 | --- | --- |
-| macOS 26.7.2, ARM64, hosted CI | 1,571 regression assertions and application export safety tests passed |
-| macOS 27.2.1, M5 MacBook Air | Phase 6G native build, 1,533 assertions, export safety, and spectral GUI checks passed |
+| macOS 26.7.2, ARM64, hosted CI | 2,077 regression assertions, application export safety, and private portable bundle tests recorded |
+| macOS 27.2.1, M5 MacBook Air | Phase 8C native build, 2,076 assertions, export safety, and private portable bundle checks recorded |
 
-Native testing confirmed channel selection, silence, short and long tones, and unequal-duration streams. The newer save-dialog, spectrogram header, Analysis menu, and resize preview changes have passed hosted CI; their native interaction still needs checking. Other platforms and the legacy FFmpeg transform path still need testing.
+Earlier native spectral checks confirmed channel selection, silence, short and long tones, and unequal-duration streams. Final Phase 8C GUI acceptance and independent clean-Mac testing remain pending. Other platforms and the legacy FFmpeg transform path still need testing.
 
 ## 🚀 Have a Tinker
 
-**Development source only. There is no SpekSlice binary release yet.** The development executable is named `spek`, but displays SpekSlice branding. A local-only macOS application bundle can be created after building; it requires the same installed Homebrew libraries and is not redistributable as a portable binary.
+**Development source only. There is no SpekSlice binary release yet.** The development executable is named `spek`, but displays SpekSlice branding. A local macOS bundle requires installed Homebrew libraries. A separate private portable staging process has passed build-host relocation tests, but is not approved for distribution. See the [release gates](dist/README.md).
 
 On an Apple silicon Mac with Homebrew and Xcode Command Line Tools:
 
 ```sh
 git clone https://github.com/NixMcRetro/SpekSlice.git
 cd SpekSlice
-brew install autoconf automake libtool gettext intltool pkgconf ffmpeg wxwidgets
+brew install autoconf automake libtool gettext intltool pkgconf ffmpeg wxwidgets wavpack
 bash dist/osx/baseline.sh
 ```
 
