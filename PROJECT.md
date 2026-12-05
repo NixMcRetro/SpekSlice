@@ -1,6 +1,6 @@
 # SpekSlice - Permanent Project Checkpoint
 
-Updated 5 December 2026. Phases 2 and 3 complete; Phase 4 candidate under validation.
+Updated 5 December 2026. Phases 2-4 complete; Phase 5 reference audit under validation.
 
 ## Scope
 
@@ -15,8 +15,8 @@ Forked from Spek-X at `780e2042d8e669cd4ce2f568e2170454ed635f80`. See HERITAGE.m
 1. Complete: provenance, licence and attribution documents.
 2. Complete: native ARM64 development baseline and FFT accuracy correction; macOS 26 hosted CI passed.
 3. Complete: interleaved channel selection correction from original Spek PR #321, Sami Farin (Safari77), commit `193a9b54f84fadb84e80199f78805b20455b0c74`. Test-only commit `e14d3f6971be23d6d57a3e227d961ca0661695f7` adds deterministic WAV and ALAC channel fixtures and 84 new assertions. Six expected pre-fix failures reproduced and 588/588 passed on both corrected hosted CI runs. Merged in `d6659a340255f6f59d2ee96b08b96516c3005ba6`; post-merge CI passed. Audit planar >8-channel `extended_data` separately with targeted fixtures.
-4. In validation: correct Blackman-Harris window periodicity (original Spek PR #346, headdirt, commit `2066bdc266d2ed05dac863199a1b4cf47fc0d3f2`). Test-only commit `5adbc720114c76671abd1b3cab6b323f6fbbf0a9` extracts the existing calculations unchanged and adds 108 reference, symmetry and endpoint assertions for Hann, Hamming and Blackman-Harris across FFT sizes 16-32768. Verify targeted red regression and 696/696 green before merge.
-5. Audit FFT API stride and Nyquist output (PR #338, hannesbraun, as reference); test silence, DC, Nyquist and known sine frequencies against a reference.
+4. Complete: correct Blackman-Harris window periodicity (original Spek PR #346, headdirt, commit `2066bdc266d2ed05dac863199a1b4cf47fc0d3f2`). Test-only commit `5adbc720114c76671abd1b3cab6b323f6fbbf0a9` extracts the existing calculations unchanged and adds 108 reference, symmetry and endpoint assertions for Hann, Hamming and Blackman-Harris across FFT sizes 16-32768. 31 targeted pre-fix failures reproduced; 696/696 passed on both corrected CI runs. Merged in `13551d1228fc0bb91f36b422134d132931b6d454`; post-merge CI passed.
+5. In validation: FFT reference audit. Phase 2 already corrected modern RDFT stride, precision and Nyquist layout (PR #338, hannesbraun). Add independent direct DFT comparisons (N=16-1024), Parseval energy, impulse, shifted impulse, mixed tones, off-bin tone, irregular input, silence and plan reuse across N=16-32768. Explicitly reject NaN in inherited checks; preserve thresholds. Expected 879 assertions. No FFT engine or normalization changes unless evidence warrants them. Legacy FFmpeg remains unvalidated.
 6. Audit decoder handling, allocation failures, multichannel access, and cancellation/thread safety. Add targeted regression tests.
 7. Modernise macOS packaging, Finder integration, Retina and appearance. Verify dependency licences and corresponding source before public binaries.
 8. Review selective Spek-Xtra improvements (zoom/pan, metadata, comparison and export) only after analysis correctness is established.
