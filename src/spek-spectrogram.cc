@@ -173,6 +173,10 @@ void SpekSpectrogram::set_analysis_value(SpekAnalysisControl control, int value)
     switch (control) {
     case SpekAnalysisControl::Channel:
         if (value < 0 || value >= channels || value == channel) return;
+        // Same stream, FFT, palette, and axes: the completed image is a
+        // valid preview of the old channel, never the newly selected one.
+        capture_preview();
+        channel_preview = resize_preview.IsOk();
         channel = value;
         break;
     case SpekAnalysisControl::Stream:
@@ -204,7 +208,7 @@ void SpekSpectrogram::set_analysis_value(SpekAnalysisControl control, int value)
         urange = value;
         break;
     }
-    start();
+    start(control == SpekAnalysisControl::Channel && channel_preview);
     Refresh();
 }
 
@@ -319,7 +323,7 @@ void SpekSpectrogram::on_size(wxSizeEvent&)
     const wxSize size = GetClientSize();
     const bool width_changed = this->prev_width != size.GetWidth();
     this->prev_width = size.GetWidth();
-    if (width_changed && !this->path.IsEmpty()) {
+    if (width_changed && !this->path.IsEmpty() && !this->analysis_failed) {
         // Keep automatic command-line PNG export on the existing immediate
         // path: it must not finish at a stale initial window width.
         if (!this->pngpath.IsEmpty()) {
@@ -327,11 +331,7 @@ void SpekSpectrogram::on_size(wxSizeEvent&)
         } else {
             // A completed image is immutable. Keep its reference for the
             // preview; subsequent Create() calls allocate a new image.
-            if (!this->resize_preview.IsOk() && this->analysis_complete &&
-                this->image.IsOk() && this->image.GetWidth() > 1) {
-                this->resize_preview = this->image;
-                this->resize_preview_warning = this->duration_warning;
-            }
+            capture_preview();
             this->resize_pending = true;
             // Restart only once the stream of width events settles.
             if (!this->resize_timer.StartOnce(180)) restart_after_resize();
@@ -344,20 +344,30 @@ void SpekSpectrogram::restart_after_resize()
 {
     if (!this->resize_pending) return;
     // The old analysis may have completed while we waited for resizing.
-    if (!this->resize_preview.IsOk() && this->analysis_complete &&
-        this->image.IsOk() && this->image.GetWidth() > 1) {
-        this->resize_preview = this->image;
-        this->resize_preview_warning = this->duration_warning;
-    }
+    capture_preview();
     this->resize_pending = false;
     start(true);
     Refresh();
+}
+
+void SpekSpectrogram::capture_preview()
+{
+    if (!resize_preview.IsOk() && analysis_complete && image.IsOk() &&
+        image.GetWidth() > 1) {
+        resize_preview = image;
+        resize_preview_warning = duration_warning;
+        preview_description = desc;
+        preview_channel = channel;
+    }
 }
 
 void SpekSpectrogram::clear_resize_preview()
 {
     this->resize_preview.Destroy();
     this->resize_preview_warning.clear();
+    this->preview_description.clear();
+    this->preview_channel = -1;
+    this->channel_preview = false;
 }
 
 void SpekSpectrogram::on_have_sample(wxEvent& event)
@@ -573,13 +583,20 @@ void SpekSpectrogram::render(wxDC& dc)
     }
     dc.SetFont(normal_font);
     if (detail_y + normal_height <= h) {
-        dc.DrawText(fit(this->desc, header.detail_width, SpekTextTrim::End), LPAD, detail_y);
+        if (this->analysis_failed) dc.SetTextForeground(wxColour(255, 160, 130));
+        const wxString detail = this->analysis_failed ?
+            wxString::Format(_("Cannot analyse audio: %s"), this->desc) :
+            (has_preview ? this->preview_description : this->desc);
+        dc.DrawText(fit(detail, header.detail_width, SpekTextTrim::End), LPAD, detail_y);
+        dc.SetTextForeground(wxColour(255, 255, 255));
     }
     if (resizing && status_y + normal_height <= h) {
         dc.SetTextForeground(wxColour(170, 210, 255));
-        dc.DrawText(fit(has_preview ? _("Resize preview - analysis updating") :
-            _("Resizing - analysis will update"), header.detail_width, SpekTextTrim::End),
-            LPAD, status_y);
+        const wxString status = has_preview && this->channel_preview ?
+            wxString::Format(_("Showing channel %d - updating channel %d"),
+                this->preview_channel + 1, this->channel + 1) :
+            (has_preview ? _("Resize preview - analysis updating") : _("Resizing - analysis will update"));
+        dc.DrawText(fit(status, header.detail_width, SpekTextTrim::End), LPAD, status_y);
         dc.SetTextForeground(wxColour(255, 255, 255));
     }
     if (has_warning && warning_y + normal_height <= h) {
@@ -754,6 +771,8 @@ void SpekSpectrogram::fail_analysis(const wxString& message)
 {
     this->analysis_complete = false;
     this->analysis_failed = true;
+    this->resize_timer.Stop();
+    this->resize_pending = false;
     clear_resize_preview();
     this->desc = message;
     this->image.Destroy();
@@ -767,6 +786,18 @@ void SpekSpectrogram::fail_analysis(const wxString& message)
             spek_export_exit_status = 1;
             wxFprintf(stderr, _("Cannot analyse audio: %s\n"), this->desc);
             this->GetParent()->Close(true);
+        });
+    } else {
+        // Defer until construction/analysis teardown completes; discard
+        // stale errors if a newer file or setting has already been selected.
+        const auto failed_generation = this->generation;
+        this->CallAfter([this, failed_generation] {
+            if (failed_generation != this->generation || !this->analysis_failed ||
+                !this->pngpath.IsEmpty() || this->IsBeingDeleted() ||
+                this->GetParent()->IsBeingDeleted()) return;
+            wxMessageBox(wxString::Format(_("Cannot analyse audio:\n%s\n\n%s"),
+                wxFileName(this->path).GetFullName(), this->desc),
+                _("Unable to Analyse Audio"), wxOK | wxICON_ERROR, this->GetParent());
         });
     }
 }

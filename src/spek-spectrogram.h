@@ -43,6 +43,7 @@ private:
     void start(bool retain_resize_preview = false);
     void restart_after_resize();
     void clear_resize_preview();
+    void capture_preview();
     void stop();
     void fail_analysis(const wxString& message);
 
@@ -70,6 +71,9 @@ private:
     bool resize_pending = false;
     wxImage resize_preview;
     wxString resize_preview_warning;
+    wxString preview_description;
+    int preview_channel = -1;
+    bool channel_preview = false;
     int received_columns = 0;
     bool terminal_seen = false;
     int completion_wait_ticks = 0;

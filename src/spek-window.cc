@@ -148,12 +148,18 @@ SpekWindow::SpekWindow(int width, int height, const wxString& path, const wxStri
         return wxArtProvider::GetBitmap(id, wxART_TOOLBAR);
     };
 #endif
-    toolbar->AddTool(wxID_OPEN, _("Open"), artwork(open_art),
-        menu_file_open->GetItemLabelText());
-    toolbar->AddTool(wxID_SAVE, _("Save"), artwork(save_art),
-        menu_file_save->GetItemLabelText());
+#ifdef OS_OSX
+    const wxString open_tip = _("Open an audio file to analyse (Command-O)");
+    const wxString save_tip = _("Save the completed spectrogram as a new PNG (Command-S)");
+#else
+    const wxString open_tip = _("Open an audio file to analyse (Ctrl-O)");
+    const wxString save_tip = _("Save the completed spectrogram as a new PNG (Ctrl-S)");
+#endif
+    toolbar->AddTool(wxID_OPEN, _("Open"), artwork(open_art), open_tip);
+    toolbar->AddTool(wxID_SAVE, _("Save"), artwork(save_art), save_tip);
     toolbar->AddStretchableSpace();
-    toolbar->AddTool(wxID_HELP, _("Help"), artwork(help_art), _("Help"));
+    toolbar->AddTool(wxID_HELP, _("Help"), artwork(help_art),
+        _("Open the SpekSlice user guide in your browser (F1)"));
     toolbar->Realize();
 
     wxSizer *sizer = new wxBoxSizer(wxVERTICAL);
