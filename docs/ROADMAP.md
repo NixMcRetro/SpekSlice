@@ -44,3 +44,7 @@ Native macOS 27.2.1 compilation, automated regression and export safety, and spe
 - https://github.com/alexkay/spek/pull/338
 
 Preserve original authorship and attribution. Phase 3 applies the original #321 one-line correction with source commit attribution; the connector cannot set original Git author or cherry-pick directly. The Phase 2 #338 reference informed an adapted RDFT correction rather than a wholesale patch. Phase 4 adapts the original #346 correction in the extracted window helper, with attribution and independent tests.
+
+## Expanded Fork Research
+
+See [FORK-RESEARCH.md](FORK-RESEARCH.md) for the separate pinned research register and post-alpha design priorities. This does not reopen the alpha feature freeze or replace the 179-record upstream audit.
