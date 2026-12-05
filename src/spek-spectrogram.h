@@ -1,6 +1,7 @@
 #pragma once
 
 #include <memory>
+#include <cstdint>
 
 #include <wx/wx.h>
 
@@ -27,6 +28,7 @@ private:
     void on_have_sample(wxEvent& evt);
     void render(wxDC& dc);
 
+    static void pipeline_cb(int bands, int sample, float *values, void *cb_data);
     void start();
     void stop();
     void fail_analysis(const wxString& message);
@@ -50,6 +52,11 @@ private:
     std::unique_ptr<Audio> audio;
     std::unique_ptr<FFT> fft;
     spek_pipeline *pipeline;
+    uint64_t generation = 0;
+    struct CallbackContext {
+        SpekSpectrogram *owner;
+        uint64_t generation;
+    } callback_context{this, 0};
     int streams;
     int stream;
     int channels;

@@ -35,6 +35,8 @@ struct spek_pipeline * spek_pipeline_open(
 
 AudioError spek_pipeline_error(const struct spek_pipeline *pipeline);
 void spek_pipeline_start(struct spek_pipeline *pipeline);
+// Request cooperative cancellation; close joins before freeing resources.
+void spek_pipeline_cancel(struct spek_pipeline *pipeline);
 void spek_pipeline_close(struct spek_pipeline *pipeline);
 
 std::string spek_pipeline_desc(const struct spek_pipeline *pipeline, bool detailed);

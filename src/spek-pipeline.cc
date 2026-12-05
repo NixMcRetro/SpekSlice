@@ -57,7 +57,7 @@ struct spek_pipeline
     pthread_cond_t worker_cond;
     bool has_worker_cond;
     bool worker_done;
-    volatile bool quit;
+    std::atomic<bool> quit{false};
 };
 
 // Forward declarations.
@@ -176,11 +176,16 @@ void spek_pipeline_start(struct spek_pipeline *p)
     }
 }
 
+void spek_pipeline_cancel(struct spek_pipeline *p)
+{
+    if (p) p->quit.store(true);
+}
+
 void spek_pipeline_close(struct spek_pipeline *p)
 {
     if (!p) return;
     if (p->has_reader_thread) {
-        p->quit = true;
+        spek_pipeline_cancel(p);
         pthread_join(p->reader_thread, NULL);
         p->has_reader_thread = false;
     }
@@ -389,20 +394,21 @@ static void * reader_func(void *pp)
 {
     struct spek_pipeline *p = (spek_pipeline*)pp;
 
+    if (p->quit.load()) return NULL;
     p->has_worker_thread = !pthread_create(&p->worker_thread, NULL, &worker_func, p);
     if (!p->has_worker_thread) {
         p->error = AudioError::PIPELINE_INIT_ERROR;
-        p->cb(p->fft->get_output_size(), -1, NULL, p->cb_data);
+        if (!p->quit.load()) p->cb(p->fft->get_output_size(), -1, NULL, p->cb_data);
         return NULL;
     }
 
     int pos = 0, prev_pos = 0;
     int len;
-    while ((len = p->file->read()) > 0) {
-        if (p->quit) break;
+    while (!p->quit.load() && (len = p->file->read()) > 0) {
+        if (p->quit.load()) break;
 
         const float *buffer = p->file->get_buffer();
-        while (len-- > 0) {
+        while (len-- > 0 && !p->quit.load()) {
             p->input[pos] = *buffer++;
             pos = (pos + 1) % p->input_size;
 
@@ -411,10 +417,11 @@ static void * reader_func(void *pp)
                 reader_sync(p, prev_pos = pos);
             }
         }
+        if (p->quit.load()) break;
         assert(len == -1);
     }
 
-    if (pos != prev_pos) {
+    if (!p->quit.load() && pos != prev_pos) {
         // Process the remaining data.
         reader_sync(p, pos);
     }
@@ -423,8 +430,9 @@ static void * reader_func(void *pp)
     reader_sync(p, -1);
     pthread_join(p->worker_thread, NULL);
 
-    // Notify the client.
-    p->cb(p->fft->get_output_size(), -1, NULL, p->cb_data);
+    // Only an uncancelled analysis produces a completion event.
+    // A callback already in flight may finish before close joins this thread.
+    if (!p->quit.load()) p->cb(p->fft->get_output_size(), -1, NULL, p->cb_data);
     return NULL;
 }
 
@@ -473,7 +481,9 @@ static void * worker_func(void *pp)
             return NULL;
         }
 
-        while (true) {
+        // Stay in the handshake on cancellation until the reader sends -1.
+        // Exiting early would leave reader_sync waiting forever.
+        while (!p->quit.load()) {
             head = (head + 1) % p->input_size;
             if (head == tail) {
                 head = prev_head;
@@ -517,6 +527,7 @@ static void * worker_func(void *pp)
                 }
 
                 if (sample == p->samples) break;
+                if (p->quit.load()) break;
                 p->cb(p->fft->get_output_size(), sample++, p->output, p->cb_data);
 
                 memset(p->output, 0, sizeof(float) * p->fft->get_output_size());
