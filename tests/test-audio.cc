@@ -15,6 +15,7 @@ extern "C" {
 #include "spek-audio-packet-pump.h"
 #include "spek-audio-frame.h"
 #include "spek-audio-timing.h"
+#include "spek-audio-cancellation.h"
 #include <limits>
 
 #include "test.h"
@@ -468,8 +469,30 @@ static void test_audio_timing()
     check("unrepresentable quotient", std::ldexp(1.0,62), 48000, {1,1}, 1, AudioError::INVALID_AUDIO_TIMING, 0, 0, 0);
 }
 
+static void test_decoder_cancellation()
+{
+    AudioReadCancellation cancellation;
+    test("interrupt initially clear", 0, AudioReadCancellation::interrupt(&cancellation));
+    cancellation.cancel();
+    test("interrupt after request", 1, AudioReadCancellation::interrupt(&cancellation));
+
+    Audio audio;
+    auto file = audio.open(SAMPLES_DIR "/channel-stereo.wav", 0);
+    test("open before cancellation", AudioError::OK, file->get_error());
+    file->start(0, 16);
+    file->cancel();
+    test("cancelled decoder read", -1, file->read());
+    test("cancelled decoder status", AudioError::DECODER_CANCELLED, file->get_error());
+    test("cancelled decoder repeated read", -1, file->read());
+
+    auto fresh = audio.open(SAMPLES_DIR "/channel-stereo.wav", 0);
+    fresh->start(0, 16);
+    test("new decoder not cancelled", true, fresh->read() > 0);
+}
+
 void test_audio()
 {
+    run("decoder cancellation request", test_decoder_cancellation);
     run("audio timing arithmetic", test_audio_timing);
 #if LIBAVFORMAT_VERSION_MAJOR >= 62
     // FFmpeg 8.0+ (since 5a526fd) subtracts the encoder start/end padding from

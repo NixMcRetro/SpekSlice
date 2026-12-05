@@ -318,10 +318,96 @@ static void check_slice_scheduling()
     check_slices(5177, 37, 4096);  // Identical signal, different decoder chunks.
 }
 
+struct BlockedReadState
+{
+    std::mutex mutex;
+    std::condition_variable cv;
+    bool entered = false;
+    std::atomic<bool> cancelled{false};
+    std::atomic<bool> timed_out{false};
+};
+
+class BlockedAudio : public SyntheticAudio
+{
+public:
+    explicit BlockedAudio(BlockedReadState& state) : SyntheticAudio(96, 16), state(state) {}
+    int read() override
+    {
+        std::unique_lock<std::mutex> lock(state.mutex);
+        state.entered = true;
+        state.cv.notify_all();
+        if (!state.cv.wait_for(lock, std::chrono::seconds(2),
+            [&] { return state.cancelled.load(); })) state.timed_out = true;
+        return -1;
+    }
+    void cancel() noexcept override
+    {
+        // The condition-variable predicate is changed under the same lock.
+        std::lock_guard<std::mutex> lock(state.mutex);
+        state.cancelled.store(true);
+        state.cv.notify_all();
+    }
+private:
+    BlockedReadState& state;
+};
+
+class TerminalAudio : public SyntheticAudio
+{
+public:
+    explicit TerminalAudio(int status) : SyntheticAudio(96, 16), status(status) {}
+    int read() override { return status; }
+private:
+    int status;
+};
+
+static void check_decoder_interruption()
+{
+    FFT fft;
+    BlockedReadState blocked;
+    LifecycleResults result;
+    auto *p = spek_pipeline_open(std::unique_ptr<AudioFile>(new BlockedAudio(blocked)),
+        fft.create(8), 0, 0, WINDOW_HANN, 16, lifecycle_callback, &result);
+    test("blocked decoder pipeline open", AudioError::OK, spek_pipeline_error(p));
+    spek_pipeline_start(p);
+    bool entered;
+    {
+        std::unique_lock<std::mutex> lock(blocked.mutex);
+        entered = blocked.cv.wait_for(lock, std::chrono::seconds(3),
+            [&] { return blocked.entered; });
+    }
+    test("decoder actually entered blocked read", true, entered);
+    spek_pipeline_close(p);
+    test("cancel propagated to blocked decoder", true, blocked.cancelled.load());
+    test("blocked read released without timeout", false, blocked.timed_out.load());
+    test("no cancelled analysis terminal", 0, result.terminals);
+    test("no cancelled analysis columns", 0, result.columns);
+
+    for (int status : {0, -1}) {
+        LifecycleResults terminal;
+        auto *q = spek_pipeline_open(std::unique_ptr<AudioFile>(new TerminalAudio(status)),
+            fft.create(8), 0, 0, WINDOW_HANN, 16, lifecycle_callback, &terminal);
+        test("terminal test opens", AudioError::OK, spek_pipeline_error(q));
+        spek_pipeline_start(q);
+        bool done;
+        {
+            std::unique_lock<std::mutex> lock(terminal.mutex);
+            done = terminal.cv.wait_for(lock, std::chrono::seconds(3),
+                [&] { return terminal.terminals > 0; });
+        }
+        test("terminal delivered", true, done);
+        test("terminal failure status", status == 0 ? AudioError::NO_DECODED_AUDIO :
+            AudioError::DECODER_READ_ERROR, spek_pipeline_error(q));
+        spek_pipeline_close(q);
+        test("one failure terminal", 1, terminal.terminals);
+        test("no invented columns", 0, terminal.columns);
+    }
+}
+
 void test_pipeline()
 {
     run("pipeline allocation failures and recovery", check_pipeline_allocations);
     run("pipeline completion and cancellation", check_pipeline_lifecycle);
     run("owned sample event and generation", check_event_ownership);
     run("independent spectral slice reference", check_slice_scheduling);
+    run("decoder interruption and terminal failures", check_decoder_interruption);
 }
