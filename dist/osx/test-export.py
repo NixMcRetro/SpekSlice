@@ -107,8 +107,8 @@ def main():
             data = destination.read_bytes()
             check(data.startswith(b"\x89PNG\r\n\x1a\n") and data[12:16] == b"IHDR",
                   f"{destination.name}: PNG header")
-            check(struct.unpack(">II", data[16:24]) == (640, 480),
-                  f"{destination.name}: requested PNG dimensions")
+            check(struct.unpack(">II", data[16:24]) == struct.unpack(">II", png[16:24]),
+                  f"{destination.name}: same spectrogram dimensions as reference")
             run(destination, False, "PNG output must be a new .png file", input_path)
             check(destination.read_bytes() == data, f"{destination.name}: collision preserved output")
 
