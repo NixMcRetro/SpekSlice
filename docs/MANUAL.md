@@ -48,7 +48,7 @@ On macOS use the Command key instead of Ctrl.
 :   Open a new file.
 
 `Ctrl-S`
-:   Save the spectrogram as a new PNG image. Existing files are not replaced.
+:   Save the spectrogram as a new PNG image. Existing files are not replaced. The suggested filename retains the source extension with a hyphen (for example, `track-flac.png`). Existing suggestions receive a numbered suffix. If the native save dialog offers to replace a file, SpekSlice still refuses the existing destination and offers a new filename.
 
 `Ctrl-E`
 :   Show the preferences dialog.

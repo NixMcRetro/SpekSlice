@@ -11,6 +11,7 @@
 #include <spek-utils.h>
 
 #include "spek-artwork.h"
+#include "spek-export.h"
 #include "spek-preferences-dialog.h"
 #include "spek-preferences.h"
 #include "spek-spectrogram.h"
@@ -255,33 +256,34 @@ void SpekWindow::on_save(wxCommandEvent&)
         filters += "|*.png";
     }
 
-    wxFileDialog *dlg = new wxFileDialog(
-        this,
-        _("Save Spectrogram"),
-        this->cur_dir,
-        wxEmptyString,
-        filters,
-        wxFD_SAVE
-    );
+    const wxString stem = spek_png_stem(this->path, _("Untitled"));
+    for (;;) {
+        const wxString suggested = spek_suggest_png_name(this->cur_dir, stem);
+        if (suggested.IsEmpty()) {
+            wxMessageBox(_("Cannot suggest an unused PNG filename."),
+                _("Save Spectrogram"), wxOK | wxICON_ERROR, this);
+            return;
+        }
 
-    // Suggested name is <file_name>.png
-    wxString name = _("Untitled");
-    if (!this->path.IsEmpty()) {
-        wxFileName file_name(this->path);
-        name = file_name.GetFullName();
-    }
-    name += ".png";
-    dlg->SetFilename(name);
+        wxFileDialog dlg(this, _("Save Spectrogram"), this->cur_dir,
+            suggested, filters, wxFD_SAVE);
+        if (dlg.ShowModal() != wxID_OK) return;
 
-    if (dlg->ShowModal() == wxID_OK) {
-        this->cur_dir = dlg->GetDirectory();
-        if (!this->spectrogram->save(dlg->GetPath())) {
+        this->cur_dir = dlg.GetDirectory();
+        const wxString destination = dlg.GetPath();
+        // macOS may show its own Replace prompt even without
+        // wxFD_OVERWRITE_PROMPT. Never interpret that as overwrite permission.
+        if (!spek_new_png_path(destination)) {
+            if (wxMessageBox(_("Existing files are never replaced. Choose a new PNG filename?"),
+                _("Save Spectrogram"), wxOK | wxCANCEL | wxICON_INFORMATION, this) != wxOK) return;
+            continue;
+        }
+        if (!this->spectrogram->save(destination)) {
             wxMessageBox(_("Cannot save spectrogram. Wait for analysis to finish and choose a new .png filename."),
                 _("Save Spectrogram"), wxOK | wxICON_ERROR, this);
         }
+        return;
     }
-
-    dlg->Destroy();
 }
 
 void SpekWindow::on_exit(wxCommandEvent&)
