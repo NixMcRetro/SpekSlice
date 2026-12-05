@@ -4,6 +4,8 @@
 
 #include <wx/dcbuffer.h>
 #include <wx/filename.h>
+#include <wx/choicdlg.h>
+#include <wx/numdlg.h>
 
 #include "spek-audio.h"
 #include "spek-events.h"
@@ -84,6 +86,9 @@ void SpekSpectrogram::open(const wxString& path, const wxString& pngpath)
     this->pngpath = pngpath;
     this->stream = 0;
     this->channel = 0;
+    this->streams = 0;
+    this->channels = 0;
+    this->sample_rate = 0;
     start();
     Refresh();
 }
@@ -108,89 +113,196 @@ bool SpekSpectrogram::save(const wxString& path)
     return spek_write_new_png(path, bitmap.ConvertToImage());
 }
 
+static wxString window_name(int value)
+{
+    switch (value) {
+    case WINDOW_HANN: return _("Hann");
+    case WINDOW_HAMMING: return _("Hamming");
+    case WINDOW_BLACKMAN_HARRIS: return _("Blackman-Harris");
+    default: return wxEmptyString;
+    }
+}
+
+static wxString palette_name(int value)
+{
+    switch (value) {
+    case PALETTE_SPECTRUM: return _("Spectrum");
+    case PALETTE_SOX: return _("SoX");
+    case PALETTE_MONO: return _("Monochrome");
+    default: return wxEmptyString;
+    }
+}
+
+wxString SpekSpectrogram::analysis_menu_label(SpekAnalysisControl control) const
+{
+    switch (control) {
+    case SpekAnalysisControl::Channel:
+        return channels > 0 ? wxString::Format(_("Channel %d of %d... (C / Shift-C)"),
+            channel + 1, channels) : _("Channel... (C / Shift-C)");
+    case SpekAnalysisControl::Stream:
+        return streams > 0 ? wxString::Format(_("Stream %d of %d... (S / Shift-S)"),
+            stream + 1, streams) : _("Stream... (S / Shift-S)");
+    case SpekAnalysisControl::FFTSize:
+        return wxString::Format(_("FFT Size: %d samples... (W / Shift-W)"), 1 << fft_bits);
+    case SpekAnalysisControl::Window:
+        return wxString::Format(_("Window Function: %s... (F / Shift-F)"), window_name(window_function));
+    case SpekAnalysisControl::Palette:
+        return wxString::Format(_("Palette: %s... (P / Shift-P)"), palette_name(palette));
+    case SpekAnalysisControl::LowerRange:
+        return wxString::Format(_("Lower Limit: %d dBFS... (L / Shift-L)"), lrange);
+    case SpekAnalysisControl::UpperRange:
+        return wxString::Format(_("Upper Limit: %d dBFS... (U / Shift-U)"), urange);
+    }
+    return wxEmptyString;
+}
+
+bool SpekSpectrogram::analysis_control_available(SpekAnalysisControl control) const
+{
+    if (control == SpekAnalysisControl::Channel) return channels > 1;
+    if (control == SpekAnalysisControl::Stream) return streams > 1;
+    return true;
+}
+
+void SpekSpectrogram::set_analysis_value(SpekAnalysisControl control, int value)
+{
+    // Menu selections and keyboard cycling use the same bounds and restart
+    // path. Selecting the existing value never restarts the analysis.
+    switch (control) {
+    case SpekAnalysisControl::Channel:
+        if (value < 0 || value >= channels || value == channel) return;
+        channel = value;
+        break;
+    case SpekAnalysisControl::Stream:
+        if (value < 0 || value >= streams || value == stream) return;
+        stream = value;
+        // The new stream may have fewer channels than the old one.
+        channel = 0;
+        break;
+    case SpekAnalysisControl::FFTSize:
+        if (value < MIN_FFT_BITS || value > MAX_FFT_BITS || value == fft_bits) return;
+        fft_bits = value;
+        create_palette();
+        break;
+    case SpekAnalysisControl::Window:
+        if (value < 0 || value >= WINDOW_COUNT || value == window_function) return;
+        window_function = static_cast<enum window_function>(value);
+        break;
+    case SpekAnalysisControl::Palette:
+        if (value < 0 || value >= PALETTE_COUNT || value == palette) return;
+        palette = static_cast<enum palette>(value);
+        create_palette();
+        break;
+    case SpekAnalysisControl::LowerRange:
+        if (value < MIN_RANGE || value >= urange || value == lrange) return;
+        lrange = value;
+        break;
+    case SpekAnalysisControl::UpperRange:
+        if (value > MAX_RANGE || value <= lrange || value == urange) return;
+        urange = value;
+        break;
+    }
+    start();
+    Refresh();
+}
+
+void SpekSpectrogram::choose_analysis(SpekAnalysisControl control)
+{
+    if (!analysis_control_available(control)) return;
+    wxArrayString choices;
+    wxString title, message;
+    int selection = 0;
+    int offset = 0;
+    switch (control) {
+    case SpekAnalysisControl::Channel:
+        title = _("Audio Channel");
+        message = _("Choose the channel to analyse.");
+        for (int i = 0; i < channels; ++i) choices.Add(wxString::Format(_("Channel %d"), i + 1));
+        selection = channel;
+        break;
+    case SpekAnalysisControl::Stream:
+        title = _("Audio Stream");
+        message = _("Choose an audio stream. Channel selection resets to channel 1.");
+        for (int i = 0; i < streams; ++i) choices.Add(wxString::Format(_("Stream %d"), i + 1));
+        selection = stream;
+        break;
+    case SpekAnalysisControl::FFTSize:
+        title = _("FFT Size");
+        message = _("FFT (Fast Fourier Transform) separates audio into frequencies.\n"
+            "Smaller windows show timing more precisely; larger windows separate nearby frequencies.");
+        for (int bits = MIN_FFT_BITS; bits <= MAX_FFT_BITS; ++bits) {
+            int samples = 1 << bits;
+            choices.Add(sample_rate > 0 ?
+                wxString::Format(_("%d samples (%.1f Hz bin spacing)"), samples,
+                    static_cast<double>(sample_rate) / samples) :
+                wxString::Format(_("%d samples"), samples));
+        }
+        offset = MIN_FFT_BITS;
+        selection = fft_bits - offset;
+        break;
+    case SpekAnalysisControl::Window:
+        title = _("Window Function");
+        message = _("Choose how each FFT interval is weighted. Hann is the default; "
+            "Hamming and Blackman-Harris offer different leakage and resolution trade-offs.");
+        for (int i = 0; i < WINDOW_COUNT; ++i) choices.Add(window_name(i));
+        selection = window_function;
+        break;
+    case SpekAnalysisControl::Palette:
+        title = _("Colour Palette");
+        message = _("Choose the spectrogram colours.");
+        for (int i = 0; i < PALETTE_COUNT; ++i) choices.Add(palette_name(i));
+        selection = palette;
+        break;
+    case SpekAnalysisControl::LowerRange:
+    case SpekAnalysisControl::UpperRange: {
+        const bool lower = control == SpekAnalysisControl::LowerRange;
+        wxNumberEntryDialog dialog(this,
+            _("Adjust the displayed signal level range, without changing the source audio."),
+            _("Level (dBFS):"), lower ? _("Lower Limit") : _("Upper Limit"),
+            lower ? lrange : urange, lower ? MIN_RANGE : lrange + 1,
+            lower ? urange - 1 : MAX_RANGE);
+        if (dialog.ShowModal() == wxID_OK) set_analysis_value(control, static_cast<int>(dialog.GetValue()));
+        return;
+    }
+    }
+    wxSingleChoiceDialog dialog(this, message, title, choices);
+    if (selection >= 0 && selection < static_cast<int>(choices.GetCount())) dialog.SetSelection(selection);
+    if (dialog.ShowModal() == wxID_OK && dialog.GetSelection() >= 0) {
+        set_analysis_value(control, dialog.GetSelection() + offset);
+    }
+}
+
 void SpekSpectrogram::on_char(wxKeyEvent& evt)
 {
-    int key_code = evt.GetKeyCode();
-
+    const int key_code = evt.GetKeyCode();
 #ifdef OS_OSX
-    int key_modifier = evt.GetModifiers();
-    // Using Command-W to close the window in macOS
-    if (key_modifier == wxMOD_CONTROL && key_code == 'W') {
+    // Preserve Command-W window closing.
+    if (evt.GetModifiers() == wxMOD_CONTROL && key_code == 'W') {
         this->GetParent()->Close(true);
         return;
     }
 #endif
-    switch (key_code) {
-    case 'c':
-        if (this->channels) {
-            this->channel = (this->channel + 1) % this->channels;
-        }
-        break;
-    case 'C':
-        if (this->channels) {
-            this->channel = (this->channel - 1 + this->channels) % this->channels;
-        }
-        break;
-    case 'f':
-        this->window_function = (enum window_function) ((this->window_function + 1) % WINDOW_COUNT);
-        break;
-    case 'F':
-        this->window_function =
-            (enum window_function) ((this->window_function - 1 + WINDOW_COUNT) % WINDOW_COUNT);
-        break;
-    case 'l':
-        this->lrange = spek_min(this->lrange + 1, this->urange - 1);
-        break;
-    case 'L':
-        this->lrange = spek_max(this->lrange - 1, MIN_RANGE);
-        break;
-    case 'p':
-        this->palette = (enum palette) ((this->palette + 1) % PALETTE_COUNT);
-        this->create_palette();
-        break;
-    case 'P':
-        this->palette = (enum palette) ((this->palette - 1 + PALETTE_COUNT) % PALETTE_COUNT);
-        this->create_palette();
-        break;
-    case 's':
-        if (this->streams) {
-            if (this->streams == 1) {
-                evt.Skip();
-                return;
-            }
-            this->stream = (this->stream + 1) % this->streams;
-        }
-        break;
-    case 'S':
-        if (this->streams) {
-            if (this->streams == 1) {
-                evt.Skip();
-                return;
-            }
-            this->stream = (this->stream - 1 + this->streams) % this->streams;
-        }
-        break;
-    case 'u':
-        this->urange = spek_min(this->urange + 1, MAX_RANGE);
-        break;
-    case 'U':
-        this->urange = spek_max(this->urange - 1, this->lrange + 1);
-        break;
-    case 'w':
-        this->fft_bits = spek_min(this->fft_bits + 1, MAX_FFT_BITS);
-        this->create_palette();
-        break;
-    case 'W':
-        this->fft_bits = spek_max(this->fft_bits - 1, MIN_FFT_BITS);
-        this->create_palette();
-        break;
-    default:
+    // Do not mistake Command/Ctrl/Alt shortcuts for unmodified analysis keys.
+    if (evt.GetModifiers() & ~wxMOD_SHIFT) {
         evt.Skip();
         return;
     }
-
-    start();
-    Refresh();
+    switch (key_code) {
+    case 'c': if (channels > 1) set_analysis_value(SpekAnalysisControl::Channel, (channel + 1) % channels); break;
+    case 'C': if (channels > 1) set_analysis_value(SpekAnalysisControl::Channel, (channel - 1 + channels) % channels); break;
+    case 's': if (streams > 1) set_analysis_value(SpekAnalysisControl::Stream, (stream + 1) % streams); break;
+    case 'S': if (streams > 1) set_analysis_value(SpekAnalysisControl::Stream, (stream - 1 + streams) % streams); break;
+    case 'f': set_analysis_value(SpekAnalysisControl::Window, (window_function + 1) % WINDOW_COUNT); break;
+    case 'F': set_analysis_value(SpekAnalysisControl::Window, (window_function - 1 + WINDOW_COUNT) % WINDOW_COUNT); break;
+    case 'p': set_analysis_value(SpekAnalysisControl::Palette, (palette + 1) % PALETTE_COUNT); break;
+    case 'P': set_analysis_value(SpekAnalysisControl::Palette, (palette - 1 + PALETTE_COUNT) % PALETTE_COUNT); break;
+    case 'l': set_analysis_value(SpekAnalysisControl::LowerRange, lrange + 1); break;
+    case 'L': set_analysis_value(SpekAnalysisControl::LowerRange, lrange - 1); break;
+    case 'u': set_analysis_value(SpekAnalysisControl::UpperRange, urange + 1); break;
+    case 'U': set_analysis_value(SpekAnalysisControl::UpperRange, urange - 1); break;
+    case 'w': set_analysis_value(SpekAnalysisControl::FFTSize, fft_bits + 1); break;
+    case 'W': set_analysis_value(SpekAnalysisControl::FFTSize, fft_bits - 1); break;
+    default: evt.Skip(); return;
+    }
 }
 
 void SpekSpectrogram::on_paint(wxPaintEvent&)
