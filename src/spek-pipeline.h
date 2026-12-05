@@ -1,9 +1,11 @@
 #pragma once
 
+#include <cstdlib>
 #include <memory>
 #include <string>
 
 class AudioFile;
+enum class AudioError;
 class FFTPlan;
 struct spek_pipeline;
 
@@ -25,13 +27,15 @@ struct spek_pipeline * spek_pipeline_open(
     enum window_function window_function,
     int samples,
     spek_pipeline_cb cb,
-    void *cb_data
+    void *cb_data,
+    void *(*allocate)(size_t, size_t) = std::calloc
 );
 
+AudioError spek_pipeline_error(const struct spek_pipeline *pipeline);
 void spek_pipeline_start(struct spek_pipeline *pipeline);
 void spek_pipeline_close(struct spek_pipeline *pipeline);
 
-std::string spek_pipeline_desc(const struct spek_pipeline *pipeline);
+std::string spek_pipeline_desc(const struct spek_pipeline *pipeline, bool detailed);
 int spek_pipeline_streams(const struct spek_pipeline *pipeline);
 int spek_pipeline_channels(const struct spek_pipeline *pipeline);
 double spek_pipeline_duration(const struct spek_pipeline *pipeline);

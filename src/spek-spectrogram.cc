@@ -1,4 +1,6 @@
 #include <cmath>
+#include <exception>
+#include <new>
 
 #include <wx/dcbuffer.h>
 #include <wx/filename.h>
@@ -86,7 +88,7 @@ void SpekSpectrogram::open(const wxString& path, const wxString& pngpath)
 
 bool SpekSpectrogram::save(const wxString& path)
 {
-    if (!spek_new_png_path(path)) {
+    if (this->analysis_failed || !spek_new_png_path(path)) {
         return false;
     }
     wxSize size = GetClientSize();
@@ -218,6 +220,14 @@ void SpekSpectrogram::on_have_sample(wxEvent& event)
     const float *values = ev->get_values();
 
     if (sample == -1) {
+        if (!this->pipeline) return;
+        if (!!spek_pipeline_error(this->pipeline)) {
+            const auto message = wxString::FromUTF8(spek_pipeline_desc(this->pipeline,
+                SpekPreferences::get().get_show_detailed_description()).c_str());
+            this->stop();
+            this->fail_analysis(message);
+            return;
+        }
         this->stop();
 
         if (!this->pngpath.IsEmpty()) {
@@ -320,7 +330,7 @@ void SpekSpectrogram::render(wxDC& dc)
         TPAD - 2 * GAP - normal_height - small_height
     );
 
-    if (this->image.GetWidth() > 1 && this->image.GetHeight() > 1 &&
+    if (this->image.IsOk() && this->image.GetWidth() > 1 && this->image.GetHeight() > 1 &&
         w - LPAD - RPAD > 0 && h - TPAD - BPAD > 0) {
         // Draw the spectrogram.
         wxBitmap bmp(this->image.Scale(w - LPAD - RPAD, h - TPAD - BPAD));
@@ -396,6 +406,11 @@ void SpekSpectrogram::render(wxDC& dc)
         }
     }
 
+    if (this->analysis_failed) {
+        dc.SetFont(normal_font);
+        dc.DrawText(trim(dc, this->desc, spek_max(1, w - LPAD - RPAD), true), LPAD, TPAD);
+    }
+
     // Border around the spectrogram.
     dc.DrawRectangle(LPAD, TPAD, w - LPAD - RPAD, h - TPAD - BPAD);
 
@@ -448,26 +463,58 @@ void SpekSpectrogram::start()
     wxSize size = GetClientSize();
     int samples = size.GetWidth() - LPAD - RPAD;
     if (samples > 0) {
-        this->image.Create(samples, bits_to_bands(this->fft_bits));
-        this->pipeline = spek_pipeline_open(
-            this->audio->open(std::string(this->path.utf8_str()), this->stream),
-            this->fft->create(this->fft_bits),
-            this->stream,
-            this->channel,
-            this->window_function,
-            samples,
-            pipeline_cb,
-            this
-        );
-        spek_pipeline_start(this->pipeline);
-        // TODO: extract conversion into a utility function.
-        this->desc = wxString::FromUTF8(spek_pipeline_desc(this->pipeline).c_str());
-        this->streams = spek_pipeline_streams(this->pipeline);
-        this->channels = spek_pipeline_channels(this->pipeline);
-        this->duration = spek_pipeline_duration(this->pipeline);
-        this->sample_rate = spek_pipeline_sample_rate(this->pipeline);
+        this->analysis_failed = false;
+        try {
+            if (!this->image.Create(samples, bits_to_bands(this->fft_bits))) {
+                this->fail_analysis(_("Not enough memory"));
+                return;
+            }
+            auto file = this->audio->open(std::string(this->path.utf8_str()), this->stream);
+            // A failed audio open should retain its own error rather than
+            // attempting an unnecessary FFT allocation.
+            std::unique_ptr<FFTPlan> plan;
+            if (file && !file->get_error()) plan = this->fft->create(this->fft_bits);
+            this->pipeline = spek_pipeline_open(std::move(file), std::move(plan),
+                this->stream, this->channel, this->window_function, samples, pipeline_cb, this);
+            spek_pipeline_start(this->pipeline);
+            this->desc = wxString::FromUTF8(spek_pipeline_desc(this->pipeline,
+                SpekPreferences::get().get_show_detailed_description()).c_str());
+            this->streams = spek_pipeline_streams(this->pipeline);
+            this->channels = spek_pipeline_channels(this->pipeline);
+            this->duration = spek_pipeline_duration(this->pipeline);
+            this->sample_rate = spek_pipeline_sample_rate(this->pipeline);
+            if (!!spek_pipeline_error(this->pipeline)) {
+                const auto message = this->desc;
+                this->stop();
+                this->fail_analysis(message);
+            }
+        } catch (const std::bad_alloc&) {
+            this->stop();
+            this->fail_analysis(_("Not enough memory"));
+        } catch (const std::exception&) {
+            this->stop();
+            this->fail_analysis(_("Cannot initialise analysis"));
+        }
     } else {
         this->image.Create(1, 1);
+    }
+}
+
+void SpekSpectrogram::fail_analysis(const wxString& message)
+{
+    this->analysis_failed = true;
+    this->desc = message;
+    this->image.Destroy();
+    this->Refresh();
+    if (!this->pngpath.IsEmpty()) {
+        // Startup can run during window construction. Close after it returns.
+        this->CallAfter([this] {
+            if (!this->analysis_failed || this->pngpath.IsEmpty()) return;
+            this->pngpath.clear();
+            spek_export_exit_status = 1;
+            wxFprintf(stderr, _("Cannot analyse audio: %s\n"), this->desc);
+            this->GetParent()->Close(true);
+        });
     }
 }
 

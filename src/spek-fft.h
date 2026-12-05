@@ -2,6 +2,7 @@
 
 #include <memory>
 #include <new>
+#include <stdexcept>
 #include <vector>
 
 extern "C" {
@@ -22,7 +23,7 @@ class FFTPlan
 {
 public:
     FFTPlan(int nbits) :
-        input_size(1 << nbits), output_size((1 << (nbits - 1)) + 1),
+        input_size(checked_input_size(nbits)), output_size(input_size / 2 + 1),
         output(output_size)
     {
         // FFmpeg uses various assembly optimizations which expect
@@ -51,6 +52,15 @@ protected:
     float *get_input() { return this->input; }
 
 private:
+    static int checked_input_size(int nbits)
+    {
+        // Match the supported and regression-tested RDFT range.
+        if (nbits < 4 || nbits > 15) {
+            throw std::invalid_argument("Unsupported FFT size");
+        }
+        return 1 << nbits;
+    }
+
     int input_size;
     int output_size;
     float *input;
