@@ -13,6 +13,7 @@ perf_SOURCES = \
 
 test_SOURCES = \
 	test-audio.cc \
+	test-export.cc \
 	test-fft.cc \
 	test-utils.cc \
 	test.cc \
@@ -22,18 +23,21 @@ AM_CPPFLAGS = \
 	-include config.h \
 	-I$(top_srcdir)/src \
 	-DSAMPLES_DIR=\"$(srcdir)/samples\" \
+	$(WX_CPPFLAGS) \
 	-pthread
 
 AM_CXXFLAGS = \
 	$(AVFORMAT_CFLAGS) \
 	$(AVCODEC_CFLAGS) \
-	$(AVUTIL_CFLAGS)
+	$(AVUTIL_CFLAGS) \
+	$(WX_CXXFLAGS_ONLY)
 
 LDADD = \
 	../src/libspek.a \
 	$(AVFORMAT_LIBS) \
 	$(AVCODEC_LIBS) \
-	$(AVUTIL_LIBS)
+	$(AVUTIL_LIBS) \
+	$(WX_LIBS)
 
 AM_LDFLAGS = \
 	-pthread

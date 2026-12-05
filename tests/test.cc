@@ -8,6 +8,7 @@ int main()
     std::cerr << "-------------" << std::endl;
 
     test_audio();
+    test_export();
     test_fft();
     test_utils();
 

@@ -32,6 +32,7 @@ spek_SOURCES = \
 	spek-artwork.h \
 	spek-events.cc \
 	spek-events.h \
+	spek-export.h \
 	spek-platform.cc \
 	spek-platform.h \
 	spek-preferences-dialog.cc \
