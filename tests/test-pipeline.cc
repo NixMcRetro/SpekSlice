@@ -4,6 +4,10 @@
 #include <condition_variable>
 #include <mutex>
 #include <thread>
+#include <algorithm>
+#include <cmath>
+#include <complex>
+#include <vector>
 #include <wx/event.h>
 #include "spek-events.h"
 
@@ -183,9 +187,141 @@ static void check_event_ownership()
         original.get_generation() != complete.get_generation());
 }
 
+// Synthetic decoder with an exact frame count and configurable read chunks.
+// Exercise the production reader, ring, worker, window and FFT together.
+class SyntheticAudio : public AudioFile
+{
+public:
+    SyntheticAudio(int count, int chunk) : chunk(chunk)
+    {
+        for (int i = 0; i < count; ++i) {
+            const double phase = 2.0 * 3.14159265358979323846 * i / 16;
+            values.push_back(static_cast<float>(0.3 + 0.25 * std::sin(3 * phase)
+                + 0.08 * std::cos(5 * phase) + 0.1 * ((i % 11) - 5) / 5.0));
+        }
+    }
+    void start(int, int width) override { columns = width; }
+    int read() override {
+        begin = pos;
+        const int count = std::min(chunk, static_cast<int>(values.size()) - pos);
+        pos += count;
+        return count;
+    }
+    AudioError get_error() const override { return AudioError::OK; }
+    std::string get_codec_name() const override { return "Synthetic PCM"; }
+    int get_bit_rate() const override { return 0; }
+    int get_sample_rate() const override { return 48000; }
+    int get_bits_per_sample() const override { return 32; }
+    int get_streams() const override { return 1; }
+    int get_channels() const override { return 1; }
+    double get_duration() const override { return values.size() / 48000.0; }
+    const float *get_buffer() const override { return values.data() + begin; }
+    int64_t get_frames_per_interval() const override { return values.size() / columns; }
+    int64_t get_error_per_interval() const override { return values.size() % columns; }
+    int64_t get_error_base() const override { return columns; }
+    std::vector<float> values;
+private:
+    int chunk, columns = 1, begin = 0, pos = 0;
+};
+
+struct SliceResults
+{
+    std::mutex mutex;
+    std::condition_variable cv;
+    int terminals = 0;
+    bool ordered = true;
+    std::vector<std::vector<float>> columns;
+};
+
+static void slice_callback(int bands, int sample, float *values, void *data)
+{
+    auto& r = *static_cast<SliceResults *>(data);
+    std::lock_guard<std::mutex> lock(r.mutex);
+    if (sample == -1) {
+        ++r.terminals;
+    } else {
+        r.ordered = r.ordered && r.terminals == 0 && sample == static_cast<int>(r.columns.size());
+        if (bands != 9 || !values) r.ordered = false;
+        else r.columns.emplace_back(values, values + bands);
+    }
+    r.cv.notify_all();
+}
+
+// Independent direct DFT of the trailing, zero-padded Hann window.
+// Preserve existing averaging of dB magnitudes, not linear power.
+static double reference_bin(const std::vector<float>& values, int end, int bin)
+{
+    constexpr double pi = 3.14159265358979323846;
+    std::complex<double> sum(0, 0);
+    for (int n = 0; n < 16; ++n) {
+        int pos = end - 16 + n;
+        double value = pos >= 0 ? values[pos] : 0.0;
+        const double window = 0.5 * (1 - std::cos(2 * pi * n / 15));
+        const double angle = -2 * pi * bin * n / 16;
+        sum += value * window * std::complex<double>(std::cos(angle), std::sin(angle));
+    }
+    return 20 * std::log10(std::abs(sum) / 16);
+}
+
+static void check_slices(int count, int width, int chunk)
+{
+    FFT fft;
+    auto audio = std::unique_ptr<SyntheticAudio>(new SyntheticAudio(count, chunk));
+    const auto values = audio->values;
+    SliceResults result;
+    auto *p = spek_pipeline_open(std::move(audio), fft.create(4), 0, 0,
+        WINDOW_HANN, width, slice_callback, &result);
+    const std::string label = std::to_string(count) + " frames / " +
+        std::to_string(width) + " columns / chunk " + std::to_string(chunk);
+    test(label + " open", AudioError::OK, spek_pipeline_error(p));
+    spek_pipeline_start(p);
+    bool complete;
+    {
+        std::unique_lock<std::mutex> lock(result.mutex);
+        complete = result.cv.wait_for(lock, std::chrono::seconds(3),
+            [&] { return result.terminals > 0; });
+    }
+    test(label + " completed", true, complete);
+    test(label + " status", AudioError::OK, spek_pipeline_error(p));
+    spek_pipeline_close(p);
+    test(label + " ordered", true, result.ordered && result.terminals == 1);
+    test(label + " column count", width, static_cast<int>(result.columns.size()));
+    // Pixel boundaries are floor(i * frames / width). A zero-length
+    // column uses the nearest already consumed trailing window (or silence).
+    bool matches = static_cast<int>(result.columns.size()) == width;
+    for (int column = 0; matches && column < width; ++column) {
+        const int begin = static_cast<int>(static_cast<int64_t>(column) * count / width);
+        const int end = static_cast<int>(static_cast<int64_t>(column + 1) * count / width);
+        const int transforms = std::max(1, (end - begin) / 16);
+        for (int bin = 0; bin < 9; ++bin) {
+            double expected = 0;
+            for (int t = 1; t <= transforms; ++t) {
+                const int fft_end = transforms == 1 && end - begin < 16 ? end : begin + 16 * t;
+                expected += reference_bin(values, fft_end, bin);
+            }
+            expected /= transforms;
+            const double actual = result.columns[column][bin];
+            if (std::isinf(expected) && expected < 0) matches = matches && actual == expected;
+            else matches = matches && std::isfinite(actual) && std::abs(actual - expected) < 0.02;
+        }
+    }
+    test(label + " independent DFT columns", true, matches);
+}
+
+static void check_slice_scheduling()
+{
+    check_slices(96, 16, 7);       // Exact short intervals, final frame.
+    check_slices(97, 16, 31);      // Fractional interval boundaries.
+    check_slices(8, 17, 3);        // More columns than decoded samples.
+    check_slices(1043, 3, 17);     // Partial FFT at reader batch boundary.
+    check_slices(5177, 37, 193);   // Repeated ring wrap and fractional intervals.
+    check_slices(5177, 37, 4096);  // Identical signal, different decoder chunks.
+}
+
 void test_pipeline()
 {
     run("pipeline allocation failures and recovery", check_pipeline_allocations);
     run("pipeline completion and cancellation", check_pipeline_lifecycle);
     run("owned sample event and generation", check_event_ownership);
+    run("independent spectral slice reference", check_slice_scheduling);
 }
