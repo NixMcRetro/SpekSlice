@@ -211,7 +211,7 @@ void SpekSpectrogram::on_size(wxSizeEvent&)
 void SpekSpectrogram::on_have_sample(wxEvent& event)
 {
     SpekHaveSampleEvent *ev = dynamic_cast<SpekHaveSampleEvent *>(&event);
-    if (ev == nullptr) {
+    if (!ev || ev->get_generation() != this->generation || !this->pipeline) {
         return;
     }
 
@@ -445,11 +445,12 @@ void SpekSpectrogram::render(wxDC& dc)
     }
 }
 
-static void pipeline_cb(int bands, int sample, float *values, void *cb_data)
+void SpekSpectrogram::pipeline_cb(int bands, int sample, float *values, void *cb_data)
 {
-    SpekHaveSampleEvent event(bands, sample, values, false);
-    SpekSpectrogram *s = (SpekSpectrogram *)cb_data;
-    wxPostEvent(s, event);
+    const auto *context = static_cast<const CallbackContext *>(cb_data);
+    // The context is immutable until the old pipeline is joined. QueueEvent
+    // transfers ownership of an independent copy of the spectral values.
+    wxQueueEvent(context->owner, new SpekHaveSampleEvent(bands, sample, values, context->generation));
 }
 
 void SpekSpectrogram::start()
@@ -477,8 +478,9 @@ void SpekSpectrogram::start()
             // attempting an unnecessary FFT allocation.
             std::unique_ptr<FFTPlan> plan;
             if (file && !file->get_error()) plan = this->fft->create(this->fft_bits);
+            this->callback_context = {this, this->generation};
             this->pipeline = spek_pipeline_open(std::move(file), std::move(plan),
-                this->stream, this->channel, this->window_function, samples, pipeline_cb, this);
+                this->stream, this->channel, this->window_function, samples, pipeline_cb, &this->callback_context);
             spek_pipeline_start(this->pipeline);
             this->desc = wxString::FromUTF8(spek_pipeline_desc(this->pipeline,
                 SpekPreferences::get().get_show_detailed_description()).c_str());
@@ -511,8 +513,9 @@ void SpekSpectrogram::fail_analysis(const wxString& message)
     this->Refresh();
     if (!this->pngpath.IsEmpty()) {
         // Startup can run during window construction. Close after it returns.
-        this->CallAfter([this] {
-            if (!this->analysis_failed || this->pngpath.IsEmpty()) return;
+        const auto failed_generation = this->generation;
+        this->CallAfter([this, failed_generation] {
+            if (failed_generation != this->generation || !this->analysis_failed || this->pngpath.IsEmpty()) return;
             this->pngpath.clear();
             spek_export_exit_status = 1;
             wxFprintf(stderr, _("Cannot analyse audio: %s\n"), this->desc);
@@ -523,13 +526,12 @@ void SpekSpectrogram::fail_analysis(const wxString& message)
 
 void SpekSpectrogram::stop()
 {
-    if (this->pipeline) {
-        spek_pipeline_close(this->pipeline);
-        this->pipeline = NULL;
-
-        // Make sure all have_sample events are processed before returning.
-        wxApp::GetInstance()->ProcessPendingEvents();
-    }
+    // Invalidate queued data and completion events before joining. Do not
+    // dispatch arbitrary GUI events while changing pipeline ownership.
+    ++this->generation;
+    auto *old = this->pipeline;
+    this->pipeline = nullptr;
+    spek_pipeline_close(old);
 }
 
 void SpekSpectrogram::create_palette()

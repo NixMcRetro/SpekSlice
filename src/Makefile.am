@@ -5,6 +5,8 @@ libspek_a_SOURCES = \
 	spek-audio.h \
 	spek-audio-frame.h \
 	spek-audio-timing.h \
+	spek-events.cc \
+	spek-events.h \
 	spek-audio-packet-pump.h \
 	spek-fft.cc \
 	spek-fft.h \
@@ -32,8 +34,6 @@ bin_PROGRAMS = spek
 spek_SOURCES = \
 	spek-artwork.cc \
 	spek-artwork.h \
-	spek-events.cc \
-	spek-events.h \
 	spek-export.h \
 	spek-platform.cc \
 	spek-platform.h \

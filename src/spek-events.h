@@ -1,25 +1,28 @@
 #pragma once
 
 #include <wx/wx.h>
+#include <cstdint>
+#include <vector>
 
 class SpekHaveSampleEvent: public wxEvent
 {
 public:
-    SpekHaveSampleEvent(int bands, int sample, float *values, bool free_values);
+    SpekHaveSampleEvent(int bands, int sample, const float *values, uint64_t generation);
     SpekHaveSampleEvent(const SpekHaveSampleEvent& other);
-    ~SpekHaveSampleEvent();
+    ~SpekHaveSampleEvent() override = default;
 
     int get_bands() const { return this->bands; }
     int get_sample() const { return this->sample; }
-    const float *get_values() const { return this->values; }
+    const float *get_values() const { return this->values.empty() ? nullptr : this->values.data(); }
+    uint64_t get_generation() const { return this->generation; }
 
     wxEvent *Clone() const { return new SpekHaveSampleEvent(*this); }
 
 private:
     int bands;
     int sample;
-    float *values;
-    bool free_values;
+    uint64_t generation;
+    std::vector<float> values;
 };
 
 DECLARE_EVENT_TYPE(SPEK_HAVE_SAMPLE, wxID_ANY)
