@@ -2,7 +2,7 @@
 
 This is an initial inventory, not a completed redistribution audit. Do not treat it as approval to publish binaries.
 
-The inherited project declares GNU GPLv3 in [LICENCE.md](LICENCE.md); the complete licence is preserved in [LICENSE](LICENSE) and [lic/GPL](lic/GPL). Original Spek's Debian copyright metadata declares GPL-3+. Preserve existing grants, including any later-version options, and review terms for individually imported changes before adoption.
+The inherited project declares GNU GPLv3 in [LICENCE.md](../LICENCE.md); the complete licence is preserved in [LICENSE](../LICENSE) and [lic/GPL](../lic/GPL). Original Spek's Debian copyright metadata declares GPL-3+. Preserve existing grants, including any later-version options, and review terms for individually imported changes before adoption.
 
 | Component | Initial licence evidence |
 | --- | --- |

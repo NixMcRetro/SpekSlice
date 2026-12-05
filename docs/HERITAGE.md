@@ -44,4 +44,4 @@ No external patches or Spek-Xtra features were imported at establishment. Subseq
 
 These changes were adapted or applied with explicit upstream attribution, not represented as direct cherry-picks. No Spek-Xtra changes have been imported.
 
-See [CREDITS.md](CREDITS.md), [LICENCE.md](LICENCE.md), and [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md).
+See [CREDITS.md](../CREDITS.md), [LICENCE.md](../LICENCE.md), and [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md).

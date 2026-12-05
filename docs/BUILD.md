@@ -1,4 +1,4 @@
-# Apple Silicon Development Baseline
+# Build SpekSlice From Source
 
 This is an unbundled development build, not a public release. It retains upstream Spek-X branding and the baseline analysis engine with validated FFT accuracy corrections. Homebrew versions may change; the log records actual versions for comparison. Phase 2 was also built and exercised on an M5 Mac running macOS 27.2.1; later changes have been validated in hosted macOS 26 CI, not yet in a fresh macOS 27 GUI test.
 
@@ -21,10 +21,16 @@ Set `SPEKSLICE_BUILD_ROOT` to keep builds in a chosen directory. By default the 
 
 The script creates a separate build directory, checks architecture, records dependencies and commit, compiles and runs the inherited tests. No system-wide application installation, source cleanup, or release packaging is performed. Autotools may create generated files in the checkout.
 
-If tests fail, keep the complete output, including the printed test logs; failures are evidence, not grounds to relax assertions. If successful, launch the printed executable path from Terminal and try an ordinary local WAV or FLAC. Confirm window drawing, file opening and spectrogram export. This is not an accuracy certification.
+To also run the application export smoke tests locally using disposable synthetic files:
 
-The current CI is deliberately limited to a single standard Apple Silicon macOS 26 runner. The previous cross-platform packaging workflow remains available in Git history. Windows caching is manual-only. No release artifacts are distributed. Restore cross-platform checks when appropriate and audit packaging independently.
+```sh
+SPEKSLICE_TEST_EXPORT_APP=1 bash dist/osx/baseline.sh
+```
+
+If tests fail, keep the complete output, including the printed test logs; failures are evidence, not grounds to relax assertions. If successful, launch the printed executable path from Terminal and try a disposable synthetic WAV or FLAC. Confirm window drawing, file opening and spectrogram export. This is not an accuracy certification.
+
+The current CI is deliberately limited to a single standard Apple Silicon macOS 26 runner. The previous cross-platform packaging workflow remains available in Git history. The unused upstream Windows caching workflow has been retired; its history remains available. No release artifacts are distributed. Restore cross-platform checks when appropriate and audit packaging independently.
 
 ## Known Outstanding Issues
 
-The modern FFmpeg double-precision RDFT and Nyquist correction, interleaved channel selection, and Blackman-Harris harmonic period correction have passed the expanded regression suite. Phase 5 passed 879 assertions, including independent direct DFT reference tests. Legacy FFmpeg, decoder error handling, planar audio with more than eight channels, allocation failures, and thread safety remain outstanding. Public binary distribution requires the release checklist in THIRD-PARTY-NOTICES.md.
+The modern FFmpeg double-precision RDFT and Nyquist correction, interleaved channel selection, and Blackman-Harris harmonic period correction have passed the expanded regression suite. The hosted suite has passed 1,101 assertions, including planar channel safety, decoder packet state, malformed input, and actual application export safety tests. Legacy FFmpeg, remaining allocation and frame validation, thread safety, and interactive GUI validation remain outstanding. Public binary distribution requires the [release checklist](THIRD-PARTY-NOTICES.md).
