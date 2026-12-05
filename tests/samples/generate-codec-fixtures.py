@@ -178,3 +178,12 @@ elif os.environ.get("GITHUB_ACTIONS") == "true":
 else:
     print("HYBRID WAVPACK: NOT REQUESTED (optional local wavpack CLI absent)")
 print("EXTENDED CODEC FIXTURES: READY (DSF, MP3 artwork, 32-bit WavPack)")
+
+# 30 seconds, stereo, fixed known frequencies, no external media.
+run("-f", "lavfi", "-i",
+    "aevalsrc=0.2*sin(2*PI*1000*t)|0.2*sin(2*PI*7000*t):s=48000:d=30",
+    "-c:a", "pcm_s16le", root / "benchmark.wav")
+run("-i", root / "benchmark.wav", "-c:a", "flac", root / "benchmark.flac")
+run("-i", root / "benchmark.wav", "-c:a", "libmp3lame", "-b:a", "192k",
+    root / "benchmark.mp3")
+print("PERFORMANCE FIXTURES: READY (30 s stereo WAV, FLAC, MP3)")

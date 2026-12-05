@@ -54,6 +54,7 @@ python3 "$root/tests/samples/generate-codec-fixtures.py" "$SPEKSLICE_CODEC_FIXTU
 echo "=== Upstream and added regression tests ==="
 if make check; then
     echo "BASELINE TESTS: PASS"
+    cat "$build/tests/perf.log"
 else
     echo "BASELINE TESTS: FAIL (retain test output; do not suppress failures)"
     find "$build/tests" -name '*.log' -type f -exec cat {} \;
@@ -63,6 +64,8 @@ fi
 if [ "${GITHUB_ACTIONS:-false}" = true ] || [ "${SPEKSLICE_TEST_EXPORT_APP:-0}" = 1 ]; then
     echo "=== Application export safety (synthetic fixtures only) ==="
     python3 "$root/dist/osx/test-export.py" "$build/src/spek"
+    echo "=== Application export timing (informational, no speed threshold) ==="
+    python3 "$root/dist/osx/benchmark.py" "$build/src/spek" "$SPEKSLICE_CODEC_FIXTURES"
 fi
 if [ "${GITHUB_ACTIONS:-false}" = true ] || [ "${SPEKSLICE_TEST_LOCAL_BUNDLE:-0}" = 1 ]; then
     echo "=== Local macOS bundle smoke test (not for distribution) ==="

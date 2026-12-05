@@ -1,74 +1,89 @@
-#include <cstdint>
+// Measure the real decode/FFT/callback pipeline, never write to the source tree.
+#include <algorithm>
+#include <chrono>
+#include <cmath>
 #include <cstdlib>
 #include <iostream>
-#include <fstream>
+#include <iomanip>
+#include <thread>
+#include <vector>
+#include "spek-audio.h"
+#include "spek-fft.h"
+#include "spek-pipeline.h"
 
-const char *SAMPLE_FILE = SAMPLES_DIR "/perf.wav";
-const int SAMPLE_RATE = 44100;
-const int SAMPLE_DURATION = 8 * 60; // 8 minutes
-const int SAMPLES = SAMPLE_RATE * SAMPLE_DURATION; // per channel
-
-// Some of the tests will use a sample .wav file which is auto-generated if it doesn't exists.
-static void create_samples()
+struct Measurement {
+    int columns = 0, terminals = 0, bands = 0;
+    bool ordered = true;
+    double checksum = 0;
+};
+static void receive(int bands, int sample, float *values, void *opaque)
 {
-    if (std::ifstream(SAMPLE_FILE).good()) {
-        return;
-    }
-
-    std::ofstream file(SAMPLE_FILE, std::ofstream::binary);
-    const int data_size = SAMPLES * 2 * 2; // samples * channels * bytes per sample
-    uint16_t u16;
-    uint32_t u32;
-    file.write("RIFF", 4);
-    file.write(reinterpret_cast<const char*>(&(u32 = 36 + data_size)), 4); // size
-    file.write("WAVE", 4);
-    file.write("fmt ", 4);
-    file.write(reinterpret_cast<const char*>(&(u32 = 16)), 4); // subchunk size
-    file.write(reinterpret_cast<const char*>(&(u16 = 1)), 2); // 1 = PCM
-    file.write(reinterpret_cast<const char*>(&(u16 = 2)), 2); // 2 = stereo
-    file.write(reinterpret_cast<const char*>(&(u32 = SAMPLE_RATE)), 4);
-    file.write(reinterpret_cast<const char*>(&(u32 = SAMPLE_RATE * 2 * 2)), 4); // byte rate
-    file.write(reinterpret_cast<const char*>(&(u16 = 2 * 2)), 2); // block align
-    file.write(reinterpret_cast<const char*>(&(u16 = 16)), 2); // bits per sample
-    file.write("data", 4);
-    file.write(reinterpret_cast<const char*>(&(u32 = data_size)), 4);
-
-    // Fill in both channels with pseudo-random values.
-    srand(93);
-    for (int i = 0; i < SAMPLES * 2; ++i) {
-        file.write(reinterpret_cast<const char*>(&(u16 = rand())), 2);
+    auto& m = *static_cast<Measurement*>(opaque);
+    if (sample == -1) {
+        ++m.terminals;
+        m.ordered = m.ordered && !values;
+    } else {
+        m.ordered = m.ordered && sample == m.columns && m.terminals == 0 && values;
+        ++m.columns;
+        m.bands = bands;
+        if (values) for (int i = 0; i < bands; ++i) {
+            if (std::isnan(values[i]) || values[i] > 0) m.ordered = false;
+            if (std::isfinite(values[i])) m.checksum += values[i];
+        }
     }
 }
-
-// Reading and decoding an audio file.
-static void perf_decoder()
-{
-}
-
-// Running FFTs and processing the results.
-static void perf_worker()
-{
-}
-
-// Managing worker and decoder threads (in isolation from the actual decoder and worker).
-static void perf_pipeline()
-{
-}
-
-// Testing it all together.
-static void perf_all()
-{
-}
-
-// Performance regression tests.
 int main()
 {
-    create_samples();
-
-    perf_decoder();
-    perf_worker();
-    perf_pipeline();
-    perf_all();
-
+    const char *directory = std::getenv("SPEKSLICE_CODEC_FIXTURES");
+    if (!directory || !*directory) {
+        std::cout << "PIPELINE BENCHMARK: NOT REQUESTED (no generated fixtures)" << std::endl;
+        return 0;
+    }
+    const std::string root = std::string(directory) + "/";
+    constexpr int width = 800;
+    constexpr int64_t frames = 30 * 48000;
+    for (const char *format : {"wav", "flac", "mp3"}) for (int bits : {11, 13}) {
+        std::vector<double> seconds;
+        for (int repeat = 0; repeat < 3; ++repeat) {
+            Measurement m;
+            Audio audio;
+            FFT fft;
+            const auto start = std::chrono::steady_clock::now();
+            auto *p = spek_pipeline_open(audio.open(root + "benchmark." + format, 0),
+                fft.create(bits), 0, 0, WINDOW_HANN, width, receive, &m);
+            if (!!spek_pipeline_error(p)) {
+                spek_pipeline_close(p);
+                std::cerr << "PIPELINE BENCHMARK: open failed " << format << std::endl;
+                return 1;
+            }
+            spek_pipeline_start(p);
+            const auto deadline = start + std::chrono::seconds(30);
+            while (!spek_pipeline_finished(p) && std::chrono::steady_clock::now() < deadline)
+                std::this_thread::sleep_for(std::chrono::milliseconds(1));
+            SpekAnalysisResult result;
+            const bool ok = spek_pipeline_finished(p) && !spek_pipeline_error(p)
+                && spek_pipeline_result(p, result);
+            spek_pipeline_close(p);
+            const double elapsed = std::chrono::duration<double>(
+                std::chrono::steady_clock::now() - start).count();
+            if (!ok || !m.ordered || m.terminals != 1 || m.bands != (1 << (bits - 1)) + 1
+                || result.decoded_frames != frames || result.completed_columns != width
+                || m.columns != width || !std::isfinite(m.checksum) || m.checksum == 0) {
+                std::cerr << "PIPELINE BENCHMARK: invalid result " << format
+                          << " decoded=" << result.decoded_frames
+                          << " columns=" << result.completed_columns << std::endl;
+                return 1;
+            }
+            seconds.push_back(elapsed);
+            std::cout << "PIPELINE RUN " << format << " fft=" << (1 << bits)
+                      << " columns=" << width << " repeat=" << repeat + 1
+                      << " seconds=" << std::fixed << std::setprecision(4) << elapsed << std::endl;
+        }
+        std::sort(seconds.begin(), seconds.end());
+        std::cout << "PIPELINE MEDIAN " << format << " fft=" << (1 << bits)
+                  << " columns=" << width << " seconds=" << seconds[1]
+                  << " realtime_factor=" << 30.0 / seconds[1] << std::endl;
+    }
+    std::cout << "PIPELINE BENCHMARK: PASS" << std::endl;
     return 0;
 }

@@ -2,6 +2,7 @@
 #include <new>
 #include <stdexcept>
 #include <cstdlib>
+#include <fstream>
 #include <chrono>
 #include <condition_variable>
 #include <mutex>
@@ -518,8 +519,151 @@ static void check_callback_failures()
     }
 }
 
+
+/* Real decoder versus CLI-decoded PCM passed through the same production
+ * pipeline. Match the container's declared time intervals, including any
+ * legitimate priming/padding mismatch. This tests integration and scheduling,
+ * not a second independent lossy decoder or FFT implementation. */
+class ReferencePCM : public SyntheticAudio
+{
+public:
+    ReferencePCM(std::vector<float> pcm, int rate, double duration,
+        int64_t whole, int64_t remainder, int64_t base)
+        : SyntheticAudio(0, 193), rate(rate), duration(duration),
+          whole(whole), remainder(remainder), base(base)
+    {
+        values = std::move(pcm);
+    }
+    int get_sample_rate() const override { return rate; }
+    double get_duration() const override { return duration; }
+    int64_t get_frames_per_interval() const override { return whole; }
+    int64_t get_error_per_interval() const override { return remainder; }
+    int64_t get_error_base() const override { return base; }
+private:
+    int rate;
+    double duration;
+    int64_t whole, remainder, base;
+};
+
+struct CodecSpectra
+{
+    int terminals = 0;
+    bool ordered = true;
+    std::vector<std::vector<float>> columns;
+};
+
+static void codec_spectrum_callback(int bands, int sample, float *values, void *opaque)
+{
+    auto& r = *static_cast<CodecSpectra*>(opaque);
+    if (sample == -1) {
+        ++r.terminals;
+        r.ordered = r.ordered && values == nullptr;
+    } else {
+        r.ordered = r.ordered && r.terminals == 0 &&
+            sample == static_cast<int>(r.columns.size()) && bands == 129 && values;
+        if (bands == 129 && values) r.columns.emplace_back(values, values + bands);
+    }
+}
+
+static bool collect_codec_spectrum(std::unique_ptr<AudioFile> audio, int channel,
+    CodecSpectra& spectrum, SpekAnalysisResult& result)
+{
+    FFT fft;
+    auto *p = spek_pipeline_open(std::move(audio), fft.create(8),
+        0, channel, WINDOW_HANN, 37, codec_spectrum_callback, &spectrum);
+    if (!!spek_pipeline_error(p)) {
+        spek_pipeline_close(p);
+        return false;
+    }
+    spek_pipeline_start(p);
+    const bool finished = wait_until_finished(p);
+    const bool ok = finished && !spek_pipeline_error(p) && spek_pipeline_result(p, result);
+    spek_pipeline_close(p);
+    return ok && spectrum.ordered && spectrum.terminals == 1 &&
+        spectrum.columns.size() == static_cast<size_t>(result.completed_columns);
+}
+
+static void check_codec_spectra()
+{
+    const char *directory = std::getenv("SPEKSLICE_CODEC_FIXTURES");
+    if (!directory || !*directory) {
+        std::cerr << "Codec spectrum fixtures not requested." << std::endl;
+        return;
+    }
+    const std::string root = std::string(directory) + "/";
+    struct Case { const char *name; const char *reference; int frames; };
+    std::vector<Case> cases = {
+        {"priming.opus", "opus", 4800},
+        {"cover.mp3", "mp3", 4800},
+        {"cover.flac", "pcm16", 4800},
+        {"pcm32.flac", "pcm32", 4800},
+        {"lossless32.wv", "pcm32", 4800},
+        {"stereo.dsf", "dsf", 12288},
+    };
+    if (std::ifstream(root + "hybrid-ready").good()) {
+        cases.push_back({"hybrid-int.wv", "hybrid-int", 4800});
+        cases.push_back({"hybrid-float.wv", "hybrid-float", 4800});
+    }
+    Audio audio;
+    for (const auto& item : cases) for (int channel = 0; channel < 2; ++channel) {
+        const std::string label = std::string(item.name) + " spectrum channel " +
+            std::to_string(channel + 1);
+        run(label, [&] () {
+            std::ifstream input(root + item.reference + "-" + std::to_string(channel) +
+                ".f32", std::ios::binary);
+            std::vector<float> pcm(item.frames);
+            input.read(reinterpret_cast<char*>(pcm.data()), pcm.size() * sizeof(float));
+            const bool ready = input.gcount() == static_cast<std::streamsize>(pcm.size()*sizeof(float))
+                && input.peek() == std::char_traits<char>::eof();
+            test("PCM reference available", true, ready);
+            if (!ready) return;
+            auto timing = audio.open(root + item.name, 0);
+            test("timing decoder open", AudioError::OK, timing->get_error());
+            if (!!timing->get_error()) return;
+            timing->start(channel, 37);
+            test("timing decoder start", AudioError::OK, timing->get_error());
+            if (!!timing->get_error()) return;
+            auto reference = std::unique_ptr<AudioFile>(new ReferencePCM(std::move(pcm),
+                timing->get_sample_rate(), timing->get_duration(), timing->get_frames_per_interval(),
+                timing->get_error_per_interval(), timing->get_error_base()));
+            timing.reset();
+            CodecSpectra actual, expected;
+            SpekAnalysisResult ar, er;
+            const bool a = collect_codec_spectrum(audio.open(root + item.name, 0), channel, actual, ar);
+            const bool e = collect_codec_spectrum(std::move(reference), 0, expected, er);
+            test("real decoder pipeline completed", true, a);
+            test("reference PCM pipeline completed", true, e);
+            if (!a || !e) return;
+            test("decoded frames", int64_t(item.frames), ar.decoded_frames);
+            test("equal expected frames", er.expected_frames, ar.expected_frames);
+            test("equal decoded frames", er.decoded_frames, ar.decoded_frames);
+            test("equal completed columns", er.completed_columns, ar.completed_columns);
+            bool matches = actual.columns.size() == expected.columns.size() && !actual.columns.empty();
+            double max_error = 0.0;
+            // Near mathematical zero, dB is extremely sensitive to float
+            // quantisation. Compare down to -100 dBFS, below the default
+            // visible range's lower portion, and reject NaN/+infinity.
+            for (size_t c = 0; matches && c < actual.columns.size(); ++c) {
+                for (size_t k = 0; k < actual.columns[c].size(); ++k) {
+                    const double av = actual.columns[c][k], ev = expected.columns[c][k];
+                    if (std::isnan(av) || std::isnan(ev) || av > 0 || ev > 0) {
+                        matches = false;
+                        break;
+                    }
+                    const double error = std::abs(std::max(-100.0, av) - std::max(-100.0, ev));
+                    max_error = std::max(max_error, error);
+                    if (error > 0.05) matches = false;
+                }
+            }
+            std::cerr << label << " maximum compared dB difference: " << max_error << std::endl;
+            test("all spectral columns match PCM reference to 0.05 dB above -100 dBFS", true, matches);
+        });
+    }
+}
+
 void test_pipeline()
 {
+    run("codec spectral integration", check_codec_spectra);
     run("pipeline allocation failures and recovery", check_pipeline_allocations);
     run("pipeline completion and cancellation", check_pipeline_lifecycle);
     run("owned sample event and generation", check_event_ownership);

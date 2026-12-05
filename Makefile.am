@@ -20,6 +20,7 @@ EXTRA_DIST = \
 	dist/osx/make-icon.py \
 	dist/osx/baseline.sh \
 	dist/osx/test-export.py \
+	dist/osx/benchmark.py \
 	dist/osx/README.md \
 	intltool-extract.in \
 	intltool-merge.in \
