@@ -13,7 +13,7 @@ Ever wondered what's hiding in an audio file? SpekSlice turns sound into colour,
 
 ## ✨ What's Inside?
 
-| | |
+| Feature | What It Does |
 | --- | --- |
 | 🌈 **Spectrograms** | See how frequencies and their levels change over time |
 | 🎵 **Audio Decoding** | Open WAV, FLAC, MP3, and other supported formats through FFmpeg |
