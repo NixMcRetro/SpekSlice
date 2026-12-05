@@ -191,6 +191,19 @@ static void test_invalid_start()
 
 // Test file-level robustness without assuming every demuxer reports
 // truncated input as an error. A complete PCM prefix must stay intact.
+static void test_read_before_start()
+{
+    Audio audio;
+    auto file = audio.open(SAMPLES_DIR "/channel-stereo.wav", 0);
+    test("open before start", AudioError::OK, file->get_error());
+    if (!!file->get_error()) return;
+    // No decoded buffer may be exposed before a channel is selected.
+    test("read before start rejected", -1, file->read());
+    test("read before start reports error", true, !!file->get_error());
+    test("no buffer before start", true, file->get_buffer() == nullptr);
+    test("repeated unstarted read rejected", -1, file->read());
+}
+
 static void test_malformed_inputs()
 {
     Audio audio;
@@ -416,6 +429,7 @@ void test_audio()
         {1, 2, 3, 4, 5, 6, 7, 8, 9, 10}); });
 
     run("invalid decoder start and recovery", test_invalid_start);
+    run("read before decoder start", test_read_before_start);
     run("malformed and truncated inputs", test_malformed_inputs);
     run("decoder packet state", test_packet_pump);
 
