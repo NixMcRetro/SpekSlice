@@ -1,6 +1,8 @@
 # Installation instructions
 
-[[简体中文 Simplified Chinese]](./INSTALL-zh_CN.md)
+> Historical Spek-X instructions. These packages and platform requirements are not SpekSlice's. [Original file](https://github.com/NixMcRetro/SpekSlice/blob/31b134d10302cd1fbd5db4f5d8d5f78627049479/INSTALL.md).
+
+[[简体中文 Simplified Chinese]](INSTALL-SPEK-X-zh_CN.md)
 
 ## Windows
 

@@ -1,5 +1,7 @@
 # Spek release checklist
 
+> Historical checklist preserved for reference only. Do not use it to publish SpekSlice binaries. See the [current release checklist](../../dist/README.md) and the [original file](https://github.com/NixMcRetro/SpekSlice/blob/31b134d10302cd1fbd5db4f5d8d5f78627049479/dist/README.md).
+
  * Bump the version number in configure.ac.
  * `cd po && make update-po && tx push -s`.
  * `tx pull -a` and commit with correct `--author`s.

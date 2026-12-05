@@ -1,6 +1,8 @@
 # Spek-X
 
-[[英文 English]](./README.md)
+> 历史文档：以下内容适用于 Spek-X，并非当前 SpekSlice 的发布或构建指南。[原始版本](https://github.com/NixMcRetro/SpekSlice/blob/31b134d10302cd1fbd5db4f5d8d5f78627049479/README-zh_CN.md)。
+
+[[英文 English]](README-SPEK-X.md)
 
 Spek-X (IPA: /spɛks/) 是 [Spek-alternative](https://github.com/withmorten/spek-alternative) 的一个 fork 项目，它最初源自 [Spek](https://github.com/alexkay/spek)。
 
@@ -10,7 +12,7 @@ Spek 可用于 *BSD、GNU/Linux、Windows 和 macOS.
 
 在 Spek 的网站上获取更多相关信息： <http://spek.cc/>
 
-<img src="./data/spek-screenshot.png" height="500">
+<img src="https://raw.githubusercontent.com/NixMcRetro/SpekSlice/31b134d10302cd1fbd5db4f5d8d5f78627049479/data/spek-screenshot.png" height="500">
 
 ## Spek-X 0.9.4 - 2025/2/6
 
@@ -61,7 +63,7 @@ Spek-X 0.9.0 更新（自 0.8.2 以来）：
 
 ### 构建指南
 
-[Windows](./dist/win/README-zh_CN.md) | [macOS](./dist/osx/README-zh_CN.md) | [Linux 和其他类 Unix 系统](./INSTALL-zh_CN.md#Linux-和其他类-Unix-系统)
+[Windows](../../dist/win/README-zh_CN.md) | [macOS](../../dist/osx/README-zh_CN.md) | [Linux 和其他类 Unix 系统](INSTALL-SPEK-X-zh_CN.md#linux-和其他类-unix-系统)
 
 ### 依赖
 
