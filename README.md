@@ -31,10 +31,10 @@ SpekSlice is an independent continuation of Spek-X, with Apple silicon and moder
 
 | Verified Environment | Result |
 | --- | --- |
-| macOS 26.7.2, ARM64, hosted CI | 1,101 regression assertions and application export safety tests passed |
-| macOS 27.2.1, M5 MacBook Air | Phase 2 native build, 504 assertions, and GUI smoke checks passed |
+| macOS 26.7.2, ARM64, hosted CI | 1,539 regression assertions and application export safety tests passed |
+| macOS 27.2.1, M5 MacBook Air | Phase 6G native build, 1,533 assertions, export safety, and spectral GUI checks passed |
 
-The newer changes have passed hosted tests, but haven't yet had a fresh macOS 27 GUI test. Other platforms and the legacy FFmpeg transform path still need testing.
+Native testing confirmed channel selection, silence, short and long tones, and unequal-duration streams. The newer save-dialog changes have passed hosted CI; their native interaction still needs checking. Other platforms and the legacy FFmpeg transform path still need testing.
 
 ## 🚀 Have a Tinker
 
@@ -58,7 +58,8 @@ The script prints the path to the built executable and runs the regression suite
 - ✅ Correct FFT precision, channel selection, and Blackman-Harris window calculations.
 - ✅ Check the modern FFT against independent mathematical references.
 - ✅ Protect source files from accidental image export overwrites.
-- 🔧 Improve remaining decoder and application stability.
+- ✅ Complete targeted decoder, allocation, timing, and callback safety tests.
+- 🔧 Finish native interaction checks and improve discoverability and resizing.
 - 📦 Prepare native macOS packaging, branding, and release compliance.
 - 🎛️ Explore selective interface and analysis improvements.
 
