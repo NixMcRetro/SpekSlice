@@ -214,14 +214,32 @@ SpekWindow::SpekWindow(int width, int height, const wxString& path, const wxStri
     sizer->Add(this->spectrogram, 1, wxEXPAND);
 
     this->cur_dir = wxGetHomeDir();
+    // Keep image exports independent of the most recently opened audio folder.
+    this->save_dir = this->cur_dir;
+    for (const auto& folder : {wxString("Downloads"), wxString("Desktop")}) {
+        const wxString candidate = wxFileName(this->cur_dir, folder).GetFullPath();
+        if (wxFileName::DirExists(candidate)) {
+            this->save_dir = candidate;
+            break;
+        }
+    }
+
+    SetSizer(sizer);
+    // Interactive windows must leave room for the plot, rulers and toolbar.
+    // Preserve explicitly requested command-line export dimensions.
+    if (this->pngpath.IsEmpty()) {
+        const wxSize minimum(640, 480);
+        SetMinSize(minimum);
+        const wxSize size = GetSize();
+        SetSize(wxSize(wxMax(size.GetWidth(), minimum.GetWidth()),
+                       wxMax(size.GetHeight(), minimum.GetHeight())));
+    }
 
     if (!path.IsEmpty()) {
         open(path);
     }
 
     SetDropTarget(new SpekDropTarget(this));
-
-    SetSizer(sizer);
 
 #ifdef SPEK_CHECK_VERSION
     pthread_t thread;
@@ -332,30 +350,70 @@ void SpekWindow::on_save(wxCommandEvent&)
     }
 
     const wxString stem = spek_png_stem(this->path, _("Untitled"));
+    wxString suggested = spek_suggest_png_name(this->save_dir, stem);
+    if (suggested.IsEmpty()) {
+        this->spectrogram->set_export_status(_("Cannot save PNG: No unused filename available"), true);
+        return;
+    }
+
     for (;;) {
-        const wxString suggested = spek_suggest_png_name(this->cur_dir, stem);
-        if (suggested.IsEmpty()) {
-            this->spectrogram->set_export_status(_("Cannot save PNG: No unused filename available"), true);
-            return;
+        wxString requested;
+        {
+            wxFileDialog dlg(this, _("Save Spectrogram"), this->save_dir,
+                suggested, filters, wxFD_SAVE);
+            if (dlg.ShowModal() != wxID_OK) return;
+            this->save_dir = dlg.GetDirectory();
+            requested = dlg.GetPath();
         }
 
-        wxFileDialog dlg(this, _("Save Spectrogram"), this->cur_dir,
-            suggested, filters, wxFD_SAVE);
-        if (dlg.ShowModal() != wxID_OK) return;
-
-        this->cur_dir = dlg.GetDirectory();
-        const wxString destination = dlg.GetPath();
-        // macOS may show its own Replace prompt even without
-        // wxFD_OVERWRITE_PROMPT. Never interpret that as overwrite permission.
-        if (!spek_new_png_path(destination)) {
-            if (wxMessageBox(_("Existing files are never replaced. Choose a new PNG filename?"),
-                _("Save Spectrogram"), wxOK | wxCANCEL | wxICON_INFORMATION, this) != wxOK) return;
-            continue;
+        // A native Replace confirmation is not sufficient authorisation.
+        // Only a verified, single-link PNG other than the source is eligible.
+        wxString destination = requested;
+        SpekPngReplacement replacement;
+        bool replace = false;
+        if (!spek_new_png_path(requested)) {
+            const wxString alternative = spek_unused_png_path(requested);
+            if (alternative.IsEmpty()) {
+                this->spectrogram->set_export_status(_("Cannot save PNG: No unused .png filename available"), true);
+                return;
+            }
+            replacement = spek_review_png(requested, this->path);
+            const wxString message = replacement.ready ?
+                wxString::Format(_("A PNG named %s already exists.\n\nReplace it, or keep both by saving as:\n%s"),
+                    wxFileName(requested).GetFullName().c_str(),
+                    wxFileName(alternative).GetFullName().c_str()) :
+                wxString::Format(_("The requested file cannot safely be replaced:\n%s\n\nSave a separate copy as:\n%s"),
+                    wxFileName(requested).GetFullName().c_str(),
+                    wxFileName(alternative).GetFullName().c_str());
+            wxMessageDialog confirm(this, message, _("Save Spectrogram"),
+                wxYES_NO | wxCANCEL | wxNO_DEFAULT | wxICON_INFORMATION);
+            if (replacement.ready) {
+                confirm.SetYesNoCancelLabels(_("Replace"), _("Keep Both"), _("Cancel"));
+            } else {
+                confirm.SetYesNoCancelLabels(_("Keep Both"), _("Choose Another"), _("Cancel"));
+            }
+            const int answer = confirm.ShowModal();
+            if (!replacement.ready && answer == wxID_NO) {
+                suggested = wxFileName(alternative).GetFullName();
+                continue;
+            }
+            if (answer != wxID_YES && answer != wxID_NO) return;
+            replace = replacement.ready && answer == wxID_YES;
+            if (!replace) destination = alternative;
         }
-        if (!this->spectrogram->save(destination)) {
-            this->spectrogram->set_export_status(_("Cannot save PNG: Choose a new writable .png filename after analysis completes"), true);
+
+        wxString recovery;
+        if (!this->spectrogram->save(destination, replace ? &replacement : nullptr, &recovery)) {
+            if (!recovery.IsEmpty()) {
+                wxMessageBox(wxString::Format(_("Replacement needs review. The displaced file was preserved at:\n%s"),
+                    recovery.c_str()), _("Save Spectrogram"), wxOK | wxICON_WARNING, this);
+                this->spectrogram->set_export_status(_("PNG replacement needs review"), true);
+            } else {
+                this->spectrogram->set_export_status(_("Cannot save PNG: Destination changed or is not writable; choose a new filename"), true);
+            }
         } else {
-            this->spectrogram->set_export_status(_("PNG saved successfully"), false);
+            this->spectrogram->set_export_status(
+                wxString::Format(_("PNG saved: %s"), wxFileName(destination).GetFullName().c_str()), false);
         }
         return;
     }

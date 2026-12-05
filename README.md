@@ -20,7 +20,7 @@ Ever wondered what's hiding in an audio file? SpekSlice turns sound into colour,
 | 🎚️ **Analysis Menu** | Select individual channels and streams, FFT sizes, window functions, palettes, and dBFS limits |
 | 📐 **Window Functions** | Hann, Hamming, and Blackman-Harris for spectral analysis |
 | 🔬 **FFT Accuracy** | Double-precision modern RDFT, corrected Nyquist handling, and independent reference tests |
-| 🖼️ **Image Export** | Save a spectrogram as a new PNG without replacing existing files |
+| 🖼️ **Image Export** | Save a spectrogram as a PNG, with explicit replacement of verified PNGs on macOS |
 | 🍎 **Apple Silicon** | Native ARM64 development builds on macOS |
 
 A spectrogram can reveal suspicious frequency cut-offs and other interesting patterns. It cannot, by itself, tell you the complete encoding history of a file or prove that a recording is lossless.

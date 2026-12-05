@@ -46,10 +46,28 @@ static void check_export()
             spek_png_stem("track", "Untitled").ToStdString());
         test("empty source fallback", std::string("Untitled"),
             spek_png_stem(wxEmptyString, "Untitled").ToStdString());
-        test("first unused suggestion", std::string("other-2.png"),
+        test("first unused suggestion", std::string("other (1).png"),
             spek_suggest_png_name(temp, "other").ToStdString());
         test("non-conflicting suggestion", std::string("source-wav.png"),
             spek_suggest_png_name(temp, "source-wav").ToStdString());
+        test("selected existing name gets numbered sibling", (root + "other (1).png").ToStdString(),
+            spek_unused_png_path(other).ToStdString());
+        test("selected fresh uppercase PNG preserved", fresh.ToStdString(),
+            spek_unused_png_path(fresh).ToStdString());
+        test("selected non-PNG rejected", true, spek_unused_png_path(audio).IsEmpty());
+        const wxString numbered = root + "other (1).png";
+        test("numbered PNG created exclusively", true, spek_write_new_png(numbered, image));
+        test("next unused suggestion", std::string("other (2).png"),
+            spek_suggest_png_name(temp, "other").ToStdString());
+        test("selected collision advances past numbered PNG", (root + "other (2).png").ToStdString(),
+            spek_unused_png_path(other).ToStdString());
+        test("numbered PNG keeps existing audio bytes", original, read_bytes(other));
+        test("numbered test PNG removed", true, wxRemoveFile(numbered));
+        const wxString occupied = root + "occupied.png";
+        test("occupied directory created", true, wxFileName::Mkdir(occupied));
+        test("directory collision skipped", (root + "occupied (1).png").ToStdString(),
+            spek_unused_png_path(occupied).ToStdString());
+        test("occupied directory removed", true, wxFileName::Rmdir(occupied));
         test("preflight rejects existing destination", false, spek_new_png_path(other));
         test("preflight rejects audio suffix", false, spek_new_png_path(root + "new.wav"));
         test("preflight accepts new PNG", true, spek_new_png_path(fresh));
@@ -77,8 +95,60 @@ static void check_export()
         test("hard link rejected", false, spek_write_new_png(hard, image));
         test("symbolic link rejected", false, spek_write_new_png(sym, image));
         test("dangling link rejected", false, spek_write_new_png(dangling, image));
+        test("dangling link reserved in GUI suggestion", (root + "dangling (1).png").ToStdString(),
+            spek_unused_png_path(dangling).ToStdString());
+        test("hard link reserved in GUI suggestion", (root + "hard (1).png").ToStdString(),
+            spek_unused_png_path(hard).ToStdString());
+        test("symbolic link reserved in GUI suggestion", (root + "sym (1).png").ToStdString(),
+            spek_unused_png_path(sym).ToStdString());
         test("alias target bytes unchanged", original, read_bytes(audio));
         test("dangling target not created", false, wxFileName::Exists(root + "absent"));
+#ifdef OS_OSX
+        wxString recovery;
+        test("disguised audio not eligible", false, spek_review_png(other, audio).ready);
+        test("audio hard link not eligible", false, spek_review_png(hard, audio).ready);
+        test("audio symbolic link not eligible", false, spek_review_png(sym, audio).ready);
+        test("dangling symbolic link not eligible", false, spek_review_png(dangling, audio).ready);
+        test("current source never eligible even if PNG", false, spek_review_png(fresh, fresh).ready);
+        test("PNG review requires source identity", false, spek_review_png(fresh, root + "missing.wav").ready);
+        const wxString png_hard = root + "png-hard.png";
+        const wxString png_sym = root + "png-sym.png";
+        test("valid PNG hard link created", 0, link(fresh.fn_str(), png_hard.fn_str()));
+        test("multiply linked PNG not eligible", false, spek_review_png(fresh, audio).ready);
+        test("PNG hard link not eligible", false, spek_review_png(png_hard, audio).ready);
+        unlink(png_hard.fn_str());
+        test("valid PNG symlink created", 0, symlink(fresh.fn_str(), png_sym.fn_str()));
+        test("PNG symlink not eligible", false, spek_review_png(png_sym, audio).ready);
+        unlink(png_sym.fn_str());
+        const auto approval = spek_review_png(fresh, audio);
+        test("single-link PNG eligible", true, approval.ready);
+        test("invalid replacement image rejected", false,
+            spek_replace_png(fresh, wxImage(), audio, approval, recovery));
+        test("failed replacement preserves PNG", png, read_bytes(fresh));
+        wxImage changed(3, 4);
+        changed.SetRGB(wxRect(0, 0, 3, 4), 70, 80, 90);
+        test("approved PNG replaced atomically", true,
+            spek_replace_png(fresh, changed, audio, approval, recovery));
+        test("successful replacement no recovery needed", true, recovery.IsEmpty());
+        wxImage replaced;
+        test("replacement PNG decodes", true, replaced.LoadFile(fresh, wxBITMAP_TYPE_PNG));
+        test("replacement PNG dimensions", true,
+            replaced.IsOk() && replaced.GetWidth() == 3 && replaced.GetHeight() == 4);
+        const std::string replaced_bytes = read_bytes(fresh);
+        test("stale approval rejected", false,
+            spek_replace_png(fresh, image, audio, approval, recovery));
+        test("stale approval preserves new PNG", replaced_bytes, read_bytes(fresh));
+        const wxString corrupt = root + "corrupt.png";
+        test("truncated PNG fixture created", true, wxCopyFile(fresh, corrupt, false));
+        {
+            wxFile f(corrupt, wxFile::write);
+            f.Write("not a PNG", 9);
+        }
+        test("corrupt PNG not eligible", false, spek_review_png(corrupt, audio).ready);
+        test("corrupt fixture removed", true, wxRemoveFile(corrupt));
+        test("replacement never changes original audio", original, read_bytes(audio));
+        test("replacement never changes disguised audio", original, read_bytes(other));
+#endif
         unlink(hard.fn_str());
         unlink(sym.fn_str());
         unlink(dangling.fn_str());
