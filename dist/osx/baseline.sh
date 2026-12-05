@@ -54,7 +54,7 @@ python3 "$root/tests/samples/generate-codec-fixtures.py" "$SPEKSLICE_CODEC_FIXTU
 echo "=== Upstream and added regression tests ==="
 if make check; then
     echo "BASELINE TESTS: PASS"
-    cat "$build/tests/perf.log"
+    # The serial test harness prints benchmark results directly to stdout.
 else
     echo "BASELINE TESTS: FAIL (retain test output; do not suppress failures)"
     find "$build/tests" -name '*.log' -type f -exec cat {} \;
