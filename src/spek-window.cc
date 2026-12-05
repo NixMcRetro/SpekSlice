@@ -119,6 +119,31 @@ SpekWindow::SpekWindow(int width, int height, const wxString& path, const wxStri
     wxMenuItem *menu_help_contents = new wxMenuItem(
         menu_help, wxID_HELP, wxString(_("&Help")) + "\tF1");
     menu_help->Append(menu_help_contents);
+    const int shortcuts_id = menu_help->Append(wxID_ANY, _("Keyboard Shortcuts…"))->GetId();
+    Bind(wxEVT_MENU, [this](wxCommandEvent&) {
+#ifdef OS_OSX
+        const wxString primary = wxString::FromUTF8("⌘");
+        const wxString shift = wxString::FromUTF8("⇧");
+#else
+        const wxString primary = "Ctrl+";
+        const wxString shift = "Shift+";
+#endif
+        wxString shortcuts = _("File and Help") + "\n\n";
+        shortcuts += primary + "O  " + _("Open audio") + "\n";
+        shortcuts += primary + "S  " + _("Save new PNG") + "\n";
+        shortcuts += "F1  " + _("User guide") + "\n";
+        shortcuts += "\n" + _("Analysis (with the spectrogram focused)") + "\n\n";
+        shortcuts += "C / " + shift + "C  " + _("Next / previous channel") + "\n";
+        shortcuts += "S / " + shift + "S  " + _("Next / previous stream") + "\n";
+        shortcuts += "W / " + shift + "W  " + _("Increase / decrease FFT size") + "\n";
+        shortcuts += "F / " + shift + "F  " + _("Next / previous window function") + "\n";
+        shortcuts += "P / " + shift + "P  " + _("Next / previous palette") + "\n";
+        shortcuts += "L / " + shift + "L  " + _("Raise / lower lower limit by 1 dB") + "\n";
+        shortcuts += "U / " + shift + "U  " + _("Raise / lower upper limit by 1 dB") + "\n\n";
+        shortcuts += _("Choose any item in the Analysis menu to select a value directly.");
+        wxMessageBox(shortcuts, _("Keyboard Shortcuts"), wxOK | wxICON_INFORMATION, this);
+        if (spectrogram) spectrogram->SetFocus();
+    }, shortcuts_id);
     wxMenuItem *menu_help_about = new wxMenuItem(menu_help, wxID_ABOUT);
     menu_help_about->SetItemLabel(menu_help_about->GetItemLabelText() + "\tShift-F1");
     menu_help->Append(menu_help_about);
