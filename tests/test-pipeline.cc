@@ -591,7 +591,7 @@ static void check_codec_spectra()
         return;
     }
     const std::string root = std::string(directory) + "/";
-    struct Case { const char *name; const char *reference; int frames; };
+    struct Case { std::string name; std::string reference; int frames; };
     std::vector<Case> cases = {
         {"priming.opus", "opus", 4800},
         {"cover.mp3", "mp3", 4800},
@@ -604,6 +604,14 @@ static void check_codec_spectra()
         cases.push_back({"hybrid-int.wv", "hybrid-int", 4800});
         cases.push_back({"hybrid-float.wv", "hybrid-float", 4800});
     }
+    std::ifstream gapless(root + "gapless-cases.txt");
+    std::string name, prefix;
+    int count, rate, source_count, gapless_count = 0;
+    while (gapless >> name >> prefix >> count >> rate >> source_count) {
+        cases.push_back({name, prefix, count});
+        ++gapless_count;
+    }
+    test("all gapless spectral cases available", 12, gapless_count);
     Audio audio;
     for (const auto& item : cases) for (int channel = 0; channel < 2; ++channel) {
         const std::string label = std::string(item.name) + " spectrum channel " +
@@ -638,6 +646,14 @@ static void check_codec_spectra()
             test("equal expected frames", er.expected_frames, ar.expected_frames);
             test("equal decoded frames", er.decoded_frames, ar.decoded_frames);
             test("equal completed columns", er.completed_columns, ar.completed_columns);
+            if (item.name.find("gapless-") == 0) {
+                std::cerr << "GAPLESS COVERAGE: " << label
+                    << " expected_frames=" << ar.expected_frames
+                    << " decoded_frames=" << ar.decoded_frames
+                    << " columns=" << ar.completed_columns << "/37" << std::endl;
+                test("no missing columns when decoded duration reaches estimate", true,
+                    ar.decoded_frames < ar.expected_frames || ar.completed_columns == 37);
+            }
             bool matches = actual.columns.size() == expected.columns.size() && !actual.columns.empty();
             double max_error = 0.0;
             // Near mathematical zero, dB is extremely sensitive to float

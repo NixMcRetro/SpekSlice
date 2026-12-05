@@ -502,8 +502,8 @@ static void test_codec_regression_fixtures()
         return;
     }
     struct Case {
-        const char *name;
-        const char *reference;
+        std::string name;
+        std::string reference;
         int bits;
         bool duration_exact;
         int frames;
@@ -536,6 +536,14 @@ static void test_codec_regression_fixtures()
     } else {
         std::cerr << "Hybrid WavPack cases not requested (wavpack CLI absent)." << std::endl;
     }
+    std::ifstream gapless(root + "gapless-cases.txt");
+    std::string name, prefix;
+    int count, rate, source_count, gapless_count = 0;
+    while (gapless >> name >> prefix >> count >> rate >> source_count) {
+        cases.push_back({name, prefix, 0, false, count, rate});
+        ++gapless_count;
+    }
+    test("all gapless cases available", 12, gapless_count);
     Audio audio;
     for (const auto& item : cases) {
         const int frames = item.frames;
@@ -558,6 +566,13 @@ static void test_codec_regression_fixtures()
                 test("audio stream count", 1, file->get_streams());
                 test("sample rate", item.rate, file->get_sample_rate());
                 test("channels", 2, file->get_channels());
+                if (item.name.find("gapless-") == 0) {
+                    const double estimate = file->get_duration();
+                    std::cerr << "GAPLESS TIMING: " << item.name << " channel=" << channel + 1
+                        << " estimated=" << estimate << " decoded="
+                        << static_cast<double>(frames) / item.rate << std::endl;
+                    test("finite positive duration estimate", true, std::isfinite(estimate) && estimate > 0);
+                }
                 if (item.bits) test("bit depth", item.bits, file->get_bits_per_sample());
                 if (item.duration_exact) test("duration", static_cast<double>(frames) / item.rate, file->get_duration());
                 file->start(channel, 37);
