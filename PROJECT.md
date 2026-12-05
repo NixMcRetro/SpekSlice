@@ -1,6 +1,6 @@
-# SpekSlice — Permanent Project Checkpoint
+# SpekSlice - Permanent Project Checkpoint
 
-Updated 5 December 2026. Phase 1: establishment.
+Updated 5 December 2026. Phase 2 complete; Phase 3 candidate under validation.
 
 ## Scope
 
@@ -8,13 +8,13 @@ Free, open-source acoustic spectrum analyser, primarily for macOS 27 on Apple Si
 
 ## Baseline
 
-Forked from Spek-X at `780e2042d8e669cd4ce2f568e2170454ed635f80`. See HERITAGE.md. GPLv3 and inherited terms retained; binary redistribution audit remains outstanding. No changes to the audio engine during establishment.
+Forked from Spek-X at `780e2042d8e669cd4ce2f568e2170454ed635f80`. See HERITAGE.md. GPLv3 and inherited terms retained; binary redistribution audit remains outstanding. Phase 2 merged in `e95153b434890cf8f8167dfa935f3e69fe827400`. Native M5 macOS 27.2.1 and hosted macOS 26.7.2 ARM64 builds passed 504 assertions; local GUI smoke tests and FFT benchmarks passed. Modern RDFT uses double precision and correct Nyquist indexing (credit hannesbraun, original Spek #338). No release yet.
 
 ## Work Queue
 
-1. Establish provenance, licence and attribution documents.
-2. Establish reproducible native ARM64 baseline build and run existing tests; inspect inherited CI before enabling workflows.
-3. Fix interleaved channel selection (original Spek PR #321, Safari77); add distinct left/right tone tests for packed and planar formats.
+1. Complete: provenance, licence and attribution documents.
+2. Complete: native ARM64 development baseline and FFT accuracy correction; macOS 26 hosted CI passed.
+3. In validation: interleaved channel selection correction from original Spek PR #321, Sami Farin (Safari77), commit `193a9b54f84fadb84e80199f78805b20455b0c74`. Test-only commit `e14d3f6971be23d6d57a3e227d961ca0661695f7` adds deterministic WAV and ALAC channel fixtures and 84 new assertions. Verify expected failures on pre-fix commit and full pass on corrected head before merging. Audit planar >8-channel `extended_data` separately with targeted fixtures.
 4. Correct Blackman-Harris window periodicity (PR #346, headdirt); verify reference coefficients.
 5. Audit FFT API stride and Nyquist output (PR #338, hannesbraun, as reference); test silence, DC, Nyquist and known sine frequencies against a reference.
 6. Audit decoder handling, allocation failures, multichannel access, and cancellation/thread safety. Add targeted regression tests.
@@ -23,7 +23,7 @@ Forked from Spek-X at `780e2042d8e669cd4ce2f568e2170454ed635f80`. See HERITAGE.m
 
 ## Release Gates
 
-No claim of macOS 27 compatibility until compiled and exercised on macOS 27. No public binary release until source/notice obligations and artwork provenance are resolved. Review tests before merging functional changes. Maintain this checkpoint as decisions change.
+Native macOS 27.2.1 compilation and GUI smoke checks passed on the Phase 2 candidate; no claim of comprehensive compatibility or portable binary distribution. No public binary release until source/notice obligations and artwork provenance are resolved. Review tests before merging functional changes. Maintain this checkpoint as decisions change.
 
 ## References
 
@@ -31,4 +31,4 @@ No claim of macOS 27 compatibility until compiled and exercised on macOS 27. No 
 - https://github.com/alexkay/spek/pull/346
 - https://github.com/alexkay/spek/pull/338
 
-Original patches are not yet incorporated. Record authors and commit identifiers when importing.
+Preserve original authorship and attribution. Phase 3 applies the original #321 one-line correction with source commit attribution; the connector cannot set original Git author or cherry-pick directly. The Phase 2 #338 reference informed an adapted RDFT correction rather than a wholesale patch. #346 remains pending.
