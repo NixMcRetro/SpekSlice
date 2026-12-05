@@ -24,6 +24,8 @@ public:
 
     virtual void start(int channel, int samples) = 0;
     virtual int read() = 0;
+    // Thread-safe, non-blocking request; decoder reads are cooperative.
+    virtual void cancel() noexcept {}
 
     virtual AudioError get_error() const = 0;
     virtual std::string get_codec_name() const = 0;
@@ -58,6 +60,8 @@ enum class AudioError
     FFT_INIT_ERROR,
     PIPELINE_INIT_ERROR,
     INVALID_AUDIO_TIMING,
+    DECODER_CANCELLED,
+    NO_DECODED_AUDIO,
 };
 
 inline bool operator!(AudioError error) {
