@@ -1,4 +1,4 @@
-# 🎧 SpekSlice User Guide
+# SpekSlice User Guide
 
 This guide covers SpekSlice 0.1.0-alpha, the independent development version based on Spek-X 0.9.4. The executable is named `spek` and displays SpekSlice branding. There is no SpekSlice binary release yet.
 

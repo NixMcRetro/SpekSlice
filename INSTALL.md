@@ -1,10 +1,10 @@
-# 🛠️ Installing SpekSlice
+# Installing SpekSlice
 
 SpekSlice is currently available as development source only. There is no public SpekSlice binary release, installer, or app bundle yet.
 
 ## macOS
 
-Native Apple silicon builds are the current development target. See the [build guide](docs/BUILD.md) for requirements, build commands, and tests. The current executable retains inherited Spek-X branding.
+Native Apple silicon builds are the current development target. See the [build guide](docs/BUILD.md) for requirements, build commands, and tests. The development executable is named `spek` and displays SpekSlice branding.
 
 ## Other Platforms
 

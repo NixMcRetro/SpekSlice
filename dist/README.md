@@ -1,16 +1,16 @@
-# 📦 Packaging and Release Checklist
+# Packaging and Release Checklist
 
-SpekSlice 0.1.0-alpha has no public binary release. Phase 8C's private native candidate is based on `f72e9a1e95d6494784bde33b34429b189d26d806`. The candidate is not approved for redistribution.
+SpekSlice 0.1.0-alpha has no public binary release. The accepted private native candidate is based on `3190ec1a138d944ccec4488e839a10b4970cdbaa`. The candidate is not approved for redistribution.
 
 ## Release Gates
 
 | Gate | Status |
 | --- | --- |
-| Native automated build and source integrity | Recorded pass: 2,076 assertions, 30 bundled libraries, seven original audio hashes unchanged |
-| Hosted automated validation | 2,077 assertions recorded; one hybrid-fixture assertion is CI-only |
+| Native automated build and source integrity | Recorded pass: 2,657 assertions, 30 bundled libraries, seven original audio hashes unchanged |
+| Hosted automated validation | 2,658 assertions recorded on the accepted source revision; one hybrid-fixture assertion is CI-only |
 | Native GUI acceptance | Pending final checklist, screenshots where useful, and post-GUI hashes |
-| Independent portability | Pending separate clean Apple silicon macOS test without Homebrew; minimum OS not approved |
-| Licence and corresponding source | Pending per-component audit against actual candidate evidence |
+| Independent portability | Independent Mac integrity and signature passed; automated launch blocked by Gatekeeper. Runtime trace, export, GUI, and clean-host validation remain open |
+| Licence and corresponding source | Private source and notice assembly and targeted modified LAME/mpg123 replacement passed; full build instructions and final notices remain open |
 | Distribution trust | Pending signing/notarisation decision and verification of the final artefact |
 | Alpha publication | Blocked until applicable gates pass and publication is approved |
 
