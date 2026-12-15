@@ -1,6 +1,6 @@
 # SpekSlice Roadmap
 
-Updated 5 December 2026. Phases 1-6 engine work complete; Phase 7 interface changes merged. Phase 8A inventory and 8B private portable staging merged. Phase 8C native automated acceptance passed; final GUI and independent portability remain pending. Later feature families retain their historical planning numbers.
+Updated 16th December 2026. Phases 1-7 established the engine, native interface, and automated tests. Phase 8G focuses on independent portability and distribution trust. New features remain on hold. Later feature families retain their historical planning numbers.
 
 ## Scope
 
@@ -12,11 +12,11 @@ Forked from Spek-X at `780e2042d8e669cd4ce2f568e2170454ed635f80`. See HERITAGE.m
 
 ## Current Alpha Checkpoint
 
-SpekSlice 0.1.0-alpha is merged; PRs #25-31 cover header, Analysis controls, resize preview, local bundle, unified status, modifier symbols and offline keyboard help. Latest PR #31 passed 1,571 assertions and both standalone and bundled export tests. Earlier native M5 builds and screenshots validate local launch, alpha branding, long-path layout and spectral output; the final Phase 7C native batch and fixture checksum remain pending. See the [Phase 7D upstream evidence review](UPSTREAM.md#phase-7d-evidence-review---5-december-2026) for scoped bug dispositions and targeted fixture work. The local bundle is not portable. No public release or upstream issue closure.
+The accepted private native candidate is 0.1.0-alpha at `3190ec1a138d944ccec4488e839a10b4970cdbaa` (PR #49). Native automated testing passed 2,657 assertions, and hosted testing passed 2,658. PR #50 subsequently changed only test arithmetic; it does not replace the accepted binary.
 
-## Phase 8C-8E Release Preparation
+## Phase 8G - Release Preparation
 
-The exact native candidate at `f72e9a1e95d6494784bde33b34429b189d26d806` is retained: 2,076 assertions, 30 packaged libraries, and seven original fixture hashes passed as recorded in the handover. Hosted count 2,077 includes one CI-only assertion. Complete the existing native GUI checklist, then independent clean-Mac testing, dependency licence and corresponding-source review, distribution trust decisions, and alpha preparation. No public release, no version change, and no unnecessary native rebuild. See [release evidence](RELEASE-EVIDENCE.md).
+The private source and notices assembly and modified LAME/mpg123 replacement smoke tests passed. On an independent Apple silicon Mac, the bundle integrity and signature passed, but Gatekeeper rejected automated launch. An individual manual launch was reported; independent runtime tracing, PNG export, and GUI acceptance are still outstanding. Full corresponding-source build instructions, IJG attribution, complete notices, and final signing and library replacement compatibility remain open. No public binary, version change, or unnecessary rebuild. See [release evidence](RELEASE-EVIDENCE.md).
 
 ## Historical Work Queue
 

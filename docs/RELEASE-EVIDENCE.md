@@ -1,8 +1,16 @@
 # Alpha Release Evidence
 
-5 December 2026 - preparation only, not release approval.
+5th December 2026 - historical preparation record, not release approval.
 
-## Candidate Identity
+## Current Candidate - 16th December 2026
+
+The retained private candidate is 0.1.0-alpha at `3190ec1a138d944ccec4488e839a10b4970cdbaa` (PR #49). Native automated checks passed 2,657 assertions, three gridline/path/export test sets, and source integrity checks. Hosted testing of that revision passed 2,658 assertions. Its 30-library native bundle has an observed closure minimum of macOS 27.2, not a certified support floor. PR #50 subsequently changed only test arithmetic; the accepted application bytes remain frozen.
+
+Private source and notice assembly passed. The modified LAME and mpg123 shared-library test passed on the build host, including MP3 export and runtime loading from the bundle or system. On an independent Apple silicon Mac running macOS 27.2.1 with Homebrew installed, two copies passed integrity checks but Gatekeeper rejected automated launch and the CLI terminated with signal 9. Manual launch after individual approval was reported. Runtime trace, PNG export, and GUI acceptance remain pending; this is not a clean-host pass. Continue only with the existing approved copy, not a fresh extraction. Do not change Gatekeeper or quarantine attributes.
+
+Full dependency build instructions, the WebP/TIFF bootstrap, IJG historical attribution, complete embedded notices, final signing, and applicable modified-library compatibility remain open. No public binary or tag is approved. The following sections preserve earlier candidate history and the release requirements.
+
+## Earlier Candidate Identity
 
 - Version: 0.1.0-alpha.
 - Tested source: `f72e9a1e95d6494784bde33b34429b189d26d806` (PR #39 merge).

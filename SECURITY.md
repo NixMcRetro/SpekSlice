@@ -1,4 +1,4 @@
-# 🔐 Security
+# Security
 
 SpekSlice is still in development. There are no supported binary releases yet; reports against current main are welcome.
 
